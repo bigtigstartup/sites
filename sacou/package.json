@@ -1,0 +1,24 @@
+{
+  "name": "sacou",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sacou? — revisão de palavras, gírias e expressões em inglês (web + Android)",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 -d web",
+    "data": "cd tools && mkdir -p .cache && cd .cache && npm pack @langle/en-pt && tar xzf langle-en-pt-*.tgz && cd .. && python3 build_data.py"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.6.2",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.2"
+  }
+}
