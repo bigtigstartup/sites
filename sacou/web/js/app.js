@@ -368,7 +368,12 @@ function viewSettings(v) {
     const f = e.target.files[0]; if (!f) return;
     try { store.importJSON(await f.text()); toast('✅ Backup importado'); render('settings'); } catch (err) { toast('❌ ' + err.message); }
   };
-  $('[data-wipe]', v).onclick = () => { if (confirm('Apagar todo o progresso? Isso não pode ser desfeito.')) { store.wipe(); toast('Progresso apagado'); render('settings'); } };
+  $('[data-wipe]', v).onclick = e => {
+    const b = e.currentTarget;
+    if (b.dataset.armed) { store.wipe(); toast('Progresso apagado'); render('settings'); return; }
+    b.dataset.armed = '1'; b.textContent = 'Toque de novo para confirmar (não dá para desfazer)'; haptic('warning');
+    setTimeout(() => { if (document.body.contains(b)) { delete b.dataset.armed; b.textContent = 'Apagar todo o progresso'; } }, 4000);
+  };
 }
 async function exportBackup() {
   const data = store.exportJSON(), name = `sacou-backup-${dayKey()}.json`;
