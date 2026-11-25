@@ -17,7 +17,7 @@ POS = {'noun':'subst.','verb':'verbo','adjective':'adj.','adverb':'adv.','phrase
        'numeral':'num.','number':'num.','particle':'part.','abbreviation':'abrev.','contraction':'contr.',
        'idiom':'expr.','proverb':'provérbio','prepositional phrase':'expr.','suffix':'sufixo','prefix':'prefixo'}
 PARTICLES = set('up down out off in on away back over around through along about into by after for with across apart ahead together forward behind upon onto'.split())
-CAT_ORDER = ['expr','giria','phrasal','idiom','abrev']
+CAT_ORDER = ['expr','giria','colloc','phrasal','idiom','abrev']
 
 def clean(s):
     s = re.sub(r'\s+', ' ', s or '').strip()
@@ -91,6 +91,58 @@ if os.path.exists(tei):
         else: w = k
         have.add(k)
         dict_items.append({'t': w, 'c': 'word', 's': [[FPOS.get(pos.group(1) if pos else '', ''), ', '.join(tr[:3]), '']], 'z': round(z, 2)})
+# 4) formas irregulares e especiais escritas à mão (curated/irregular.tsv)
+byterm = {it['t'].lower(): it for it in dict_items}
+for line in open(os.path.join(HERE, 'curated', 'irregular.tsv'), encoding='utf8'):
+    a = line.rstrip('\n').split('\t')
+    if len(a) != 2: continue
+    k = a[0].lower()
+    if k in seen: continue
+    if k in byterm:
+        it = byterm[k]; it['s'] = [['', a[1], '']] + [x for x in it['s'] if x[1] != a[1]][:2]
+    else:
+        it = {'t': a[0], 'c': 'word', 's': [['', a[1], '']], 'z': round(zipf_frequency(k, 'en'), 2)}
+        dict_items.append(it); byterm[k] = it
+
+# 5) flexões regulares frequentes (plural, -ing, -ed, 3ª pessoa) ligadas à palavra base
+from wordfreq import top_n_list
+def base_of(w):
+    c = []
+    if w.endswith('ies') and len(w) > 4: c.append((w[:-3] + 'y', 's'))
+    if w.endswith('es') and len(w) > 3: c.append((w[:-2], 's'))
+    if w.endswith('s') and not w.endswith('ss') and len(w) > 3: c.append((w[:-1], 's'))
+    if w.endswith('ied') and len(w) > 4: c.append((w[:-3] + 'y', 'ed'))
+    if w.endswith('ed') and len(w) > 4:
+        c += [(w[:-2], 'ed'), (w[:-1], 'ed')]
+        if len(w) > 5 and w[-3] == w[-4]: c.append((w[:-3], 'ed'))
+    if w.endswith('ing') and len(w) > 4:
+        c += [(w[:-3], 'ing'), (w[:-3] + 'e', 'ing')]
+        if w[-4] == w[-5]: c.append((w[:-4], 'ing'))
+    return c
+def is_verb(it): return any(s[0] == 'verbo' for s in it['s'])
+added = 0
+for w in top_n_list('en', 40000):
+    if not w.isalpha() or len(w) < 3 or w in byterm or w in seen: continue
+    for b, kind in base_of(w):
+        it = byterm.get(b)
+        if not it or it['c'] != 'word' or b == w: continue
+        def m(pos=None):
+            for x in it['s']:
+                if pos is None or x[0] == pos: return x[1].split(';')[0].split(',')[0].split('(')[0].strip()
+            return None
+        verb, noun, first = m('verbo'), m('subst.'), m()
+        if kind == 's':
+            if verb and noun: label = f'plural de “{b}” ({noun}) · ou: he/she {w} = ele/ela ({verb})'
+            elif verb or (it['s'][0][0] == '' and not noun and is_verb(it)): label = f'he/she {w} = ele/ela… (3ª pessoa de “{b}”: {verb or first})'
+            else: label = f'plural de “{b}” ({noun or first})'
+        elif kind == 'ed': label = f'passado/particípio de “{b}” ({verb or first})'
+        else: label = f'forma -ing de “{b}” ({verb or first}) · ex.: I\'m {w} = estou …ndo'
+        z = zipf_frequency(w, 'en')
+        if z < 2.8: break
+        new = {'t': w, 'c': 'form', 's': [['', label, '']], 'z': round(z, 2)}
+        dict_items.append(new); byterm[w] = new; added += 1
+        break
+print('flexões adicionadas:', added)
 dict_items.sort(key=lambda x: -x['z'])
 # curadoria: frequência para ordenar dentro da categoria
 for it in items: it['z'] = round(zipf_frequency(it['t'], 'en'), 2)

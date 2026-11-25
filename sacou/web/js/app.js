@@ -21,9 +21,9 @@ const ICON = {
 };
 
 const LISTS = [
-  { id: 'priority', name: 'Alta prioridade', desc: 'errou ou chutou recentemente — revise primeiro', emoji: '🔴', c: 'var(--bad)', empty: 'Nada urgente agora. Mandou bem!' },
+  { id: 'priority', name: 'Alta prioridade', desc: 'errou ou ficou inseguro recentemente — revise primeiro', emoji: '🔴', c: 'var(--bad)', empty: 'Nada urgente agora. Mandou bem!' },
   { id: 'errors', name: 'Tudo que eu errei', desc: 'toda carta que já levou “não sabia”', emoji: '❌', c: '#ff8a65', empty: 'Você ainda não errou nenhuma carta.' },
-  { id: 'guessed', name: 'Que eu chutei', desc: 'acertou na sorte? reforce aqui', emoji: '🤔', c: 'var(--hard)', empty: 'Nenhum chute registrado ainda.' },
+  { id: 'guessed', name: 'Inseguro', desc: 'respondeu sem certeza? reforce aqui', emoji: '🤔', c: 'var(--hard)', empty: 'Nenhuma carta marcada como inseguro ainda.' },
   { id: 'known', name: 'Já sei', desc: 'cartas que você está acertando', emoji: '✅', c: 'var(--good)', empty: 'Quando você marcar “sabia”, as cartas aparecem aqui.' },
 ];
 function listsHTML() {
@@ -160,16 +160,16 @@ function viewStudy(v) {
     <button class="mode" data-deck="vocab" style="--c:var(--accent)"><span class="ic">🚀</span><b>Vocabulário</b><span>${fmt(store.deckCount.vocab)} palavras · estudar agora</span></button>
   </div>
   <h2 class="h2">Gírias e expressões <small>${sel.length} ativos</small></h2>
-  <div class="stagger">${DECKS.slice(0, 5).map(d => deckRow(d, { toggle: true })).join('')}</div>
+  <div class="stagger">${DECKS.slice(0, 6).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <h2 class="h2">Palavras por frequência</h2>
-  <div class="stagger">${DECKS.slice(5, 12).map(d => deckRow(d, { toggle: true })).join('')}</div>
+  <div class="stagger">${DECKS.slice(6, 13).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <h2 class="h2">Dicionário completo</h2>
-  <div class="stagger">${DECKS.slice(12).map(d => deckRow(d, { toggle: true })).join('')}</div>
+  <div class="stagger">${DECKS.slice(13).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <p class="footer-note">Toque e segure um baralho para estudar só ele agora.</p>`;
 }
 
 /* ---------------- EXPLORAR ---------------- */
-const FILTERS = [['all', 'Tudo'], ['expr', '💬 Conversa'], ['giria', '🔥 Gírias'], ['phrasal', '🧩 Phrasal verbs'], ['idiom', '🎭 Expressões'], ['abrev', '📱 Abreviações'], ['word', '📖 Palavras'], ['priority', '🔴 Alta prioridade'], ['errors', '❌ Errei'], ['guessed', '🤔 Chutei'], ['known', '✅ Já sei'], ['star', '⭐ Favoritas'], ['seen', '✓ Estudadas']];
+const FILTERS = [['all', 'Tudo'], ['expr', '💬 Conversa'], ['giria', '🔥 Gírias'], ['colloc', '🔗 Combinações'], ['phrasal', '🧩 Phrasal verbs'], ['idiom', '🎭 Expressões'], ['abrev', '📱 Abreviações'], ['word', '📖 Palavras'], ['form', '🔁 Flexões'], ['priority', '🔴 Alta prioridade'], ['errors', '❌ Errei'], ['guessed', '🤔 Inseguro'], ['known', '✅ Já sei'], ['star', '⭐ Favoritas'], ['seen', '✓ Estudadas']];
 let exState = { q: '', f: 'all' };
 function viewExplore(v) {
   v.innerHTML = `
@@ -240,7 +240,7 @@ function openCard(id) {
     ${exampleHTML(c)}
     <div class="meta">
       <div><b style="color:var(--good)">${p.k || 0}</b><span>Sabia</span></div>
-      <div><b style="color:var(--hard)">${p.h || 0}</b><span>Chutei</span></div>
+      <div><b style="color:var(--hard)">${p.h || 0}</b><span>Inseguro</span></div>
       <div><b style="color:var(--bad)">${p.n || 0}</b><span>Não sabia</span></div>
       <div><b>${p.st ? nextLabel(p) : '—'}</b><span>Próxima</span></div>
     </div>
@@ -309,13 +309,13 @@ function viewStats(v) {
   <div class="panel">
     <div class="chart">${days.map((x, i) => `<div class="col" style="height:${Math.max(3, x.l.r / max * 100)}%;animation-delay:${i * 30}ms" title="${x.l.r} revisões"><i style="flex:${x.l.g || 0};background:var(--good)"></i><i style="flex:${x.l.h || 0};background:var(--hard)"></i><i style="flex:${x.l.b || 0};background:var(--bad)"></i></div>`).join('')}</div>
     <div class="chart-x"><span>${days[0].d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span><span>hoje</span></div>
-    <div class="legend"><span><i class="dot g"></i>Sabia</span><span><i class="dot h"></i>Chutei</span><span><i class="dot r"></i>Não sabia</span></div>
+    <div class="legend"><span><i class="dot g"></i>Sabia</span><span><i class="dot h"></i>Inseguro</span><span><i class="dot r"></i>Não sabia</span></div>
   </div>
 
   <h2 class="h2">Estado das cartas</h2>
   <div class="panel">
     <div class="bar" style="height:14px;margin:0">${seen.length ? `<i class="g" style="width:${st.mastered / seen.length * 100}%"></i><i style="width:${st.learning / seen.length * 100}%;background:var(--accent2)"></i><i class="h" style="width:${st.shaky / seen.length * 100}%"></i><i class="r" style="width:${st.hard / seen.length * 100}%"></i>` : ''}</div>
-    <div class="legend"><span><i class="dot g"></i>Dominadas ${st.mastered}</span><span><i class="dot n"></i>Aprendendo ${st.learning}</span><span><i class="dot h"></i>Chutei ${st.shaky}</span><span><i class="dot r"></i>Difíceis ${st.hard}</span></div>
+    <div class="legend"><span><i class="dot g"></i>Dominadas ${st.mastered}</span><span><i class="dot n"></i>Aprendendo ${st.learning}</span><span><i class="dot h"></i>Inseguro ${st.shaky}</span><span><i class="dot r"></i>Difíceis ${st.hard}</span></div>
   </div>
 
   <h2 class="h2">Próximos 7 dias <small>revisões agendadas</small></h2>
@@ -328,7 +328,7 @@ function viewStats(v) {
   <div class="panel"><div class="heat">${heat.map(l => `<i data-l="${l}"></i>`).join('')}</div></div>
 
   <h2 class="h2">Mais difíceis ${diff.length ? '<small><button class="btn sm ghost" data-review="priority">Revisar</button></small>' : ''}</h2>
-  <div class="list">${diff.length ? diff.map(id => itemRow(card(id))).join('') : '<div class="empty"><div class="big">🌱</div>Quando você marcar “não sabia” ou “chutei”, as cartas aparecem aqui.</div>'}</div>`;
+  <div class="list">${diff.length ? diff.map(id => itemRow(card(id))).join('') : '<div class="empty"><div class="big">🌱</div>Quando você marcar “não sabia” ou “inseguro”, as cartas aparecem aqui.</div>'}</div>`;
   countUp($$('[data-count]', v));
 }
 
@@ -477,7 +477,7 @@ function startFlash(opts = {}) {
       const ub = $('[data-undo]', el); if (ub) ub.onclick = doUndo;
       stage.innerHTML = `
       <div class="fc in" style="--cat:${CATS[c.c].color}" tabindex="0" aria-label="Carta. Toque para virar">
-        <div class="stamp ok">SABIA</div><div class="stamp bad">NÃO SABIA</div><div class="stamp mid">CHUTEI</div>
+        <div class="stamp ok">SABIA</div><div class="stamp bad">NÃO SABIA</div><div class="stamp mid">INSEGURO</div>
         <div class="fc-inner">
           <div class="face front">
             <span class="cat">${front === 'en' ? 'O que significa?' : 'Como se diz em inglês?'}</span>
@@ -509,7 +509,7 @@ function startFlash(opts = {}) {
       const pv = g => nextLabel(review(p, g, Date.now(), R, store.settings.schedule));
       controls.innerHTML = `<div class="answer">
         <button class="ans r" data-g="1"><span class="em">😵</span>Não sabia<small>${pv(1)}</small></button>
-        <button class="ans h" data-g="2"><span class="em">🤔</span>Chutei<small>${pv(2)}</small></button>
+        <button class="ans h" data-g="2"><span class="em">🤔</span>Inseguro<small>${pv(2)}</small></button>
         <button class="ans g" data-g="3"><span class="em">😎</span>Sabia<small>${pv(3)}</small></button>
       </div><button class="easy" data-g="4">Fácil demais · ${pv(4)}</button>`;
       $$('[data-g]', controls).forEach(b => b.onclick = () => grade(+b.dataset.g));
@@ -582,11 +582,11 @@ function startFlash(opts = {}) {
         <p class="muted">${done} respostas em ${mins} min · as cartas foram reagendadas</p>
         <div class="grid3">
           <div class="stat g"><b>${res.g}</b><span>Sabia</span></div>
-          <div class="stat h"><b>${res.h}</b><span>Chutei</span></div>
+          <div class="stat h"><b>${res.h}</b><span>Inseguro</span></div>
           <div class="stat r"><b>${res.b}</b><span>Não sabia</span></div>
         </div>
         ${wrong.length ? `<div class="donelist"><h3 class="h2">Para reforçar</h3><div class="list">${wrong.slice(0, 8).map(id => itemRow(card(id))).join('')}</div></div>
-        <button class="btn" data-again>🎯 Revisar só as ${wrong.length} que errei/chutei</button>` : ''}
+        <button class="btn" data-again>🎯 Revisar só as ${wrong.length} que errei ou fiquei inseguro</button>` : ''}
         <button class="btn ${wrong.length ? 'ghost' : ''}" data-more>Mais 10 cartas novas</button>
         <button class="btn ghost" data-close2>Voltar ao início</button>
       </div>`;
@@ -637,7 +637,7 @@ function startQuiz(kind = 'quiz') {
         ${kind === 'listen' ? `<div class="q-card"><p class="muted small">Ouça e escolha o significado</p><button class="listen" data-play aria-label="Tocar de novo">${ICON.speak}</button><p class="muted small" style="margin-top:12px">toque para ouvir de novo</p></div>`
           : `<div class="q-card"><p class="muted small">${reverse ? 'Como se diz em inglês?' : 'O que significa?'}</p><div class="term${reverse ? ' pt' : ''}" style="margin-top:8px">${esc(reverse ? c.s.slice(0, 2).map(x => x[1]).join(' · ') : c.t)}</div></div>`}
         <div class="opts">${opts.map((o, k) => `<button class="opt" data-id="${esc(o.id)}"><span class="k">${k + 1}</span><span>${esc(key(o))}</span></button>`).join('')}</div>
-        <label class="guess"><span class="switch"><input type="checkbox" id="guess"><span></span></span>Vou chutar 🤔</label>
+        <label class="guess"><span class="switch"><input type="checkbox" id="guess"><span></span></span>Estou inseguro 🤔</label>
       </div>`;
       $('#guess', stage).onchange = e => { guess = e.target.checked; };
       const play = () => { const b = $('[data-play]', stage); b && b.classList.add('play'); speak(c.t).then(() => b && b.classList.remove('play')); };
@@ -667,7 +667,7 @@ function endScreen(s, stage, score, total, again, extra = '') {
   const p = Math.round(score / total * 100);
   $('.s-tags', s.el).innerHTML = ''; $('.s-count', s.el).textContent = '✓';
   stage.innerHTML = `<div class="done"><div class="big">${p >= 90 ? '🏆' : p >= 70 ? '🎉' : p >= 40 ? '💪' : '🌱'}</div><h2>${score} de ${total}</h2><p class="muted">${p}% de acerto${extra}</p>
-  <p class="muted small">Erros e chutes foram para a lista de dificuldades e vão voltar nas próximas revisões.</p>
+  <p class="muted small">Erros e respostas inseguras foram para a lista de dificuldades e vão voltar nas próximas revisões.</p>
   <button class="btn" data-again>Jogar de novo</button><button class="btn ghost" data-close2>Voltar</button></div>`;
   $('[data-close2]', stage).onclick = s.close;
   $('[data-again]', stage).onclick = () => { s.close(); setTimeout(again, 380); };

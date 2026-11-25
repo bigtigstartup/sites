@@ -1,5 +1,5 @@
 // Repetição espaçada baseada no FSRS-4.5 (Free Spaced Repetition Scheduler), pesos padrão.
-// Notas: 1 = Não sabia, 2 = Chutei, 3 = Sabia, 4 = Fácil.
+// Notas: 1 = Não sabia, 2 = Inseguro, 3 = Sabia, 4 = Fácil.
 const W = [0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755];
 const DECAY = -0.5, FACTOR = 19 / 81;
 const DAY = 864e5;
@@ -28,7 +28,7 @@ function reviewLadder(card, grade, now) {
     if (!isNew) c.lapses = (c.lapses || 0) + 1;
     c.step = -1; c.st = LEARNING; c.due = now + 10 * 60e3; c.s = 0.5;
   } else {
-    if (grade === 2) step = Math.max(0, step);          // chutei: repete o mesmo degrau
+    if (grade === 2) step = Math.max(0, step);          // inseguro: repete o mesmo degrau
     else if (grade === 3) step = step + 1;              // sabia: sobe um degrau
     else step = Math.min(LADDER.length - 1, step + 2);  // fácil: pula um degrau
     step = Math.min(LADDER.length - 1, Math.max(0, step));
@@ -102,7 +102,7 @@ export function status(c) {
 export const STATUS = {
   new: { label: 'Nova', cls: 'n' },
   hard: { label: 'Difícil', cls: 'r' },
-  shaky: { label: 'Chutei', cls: 'h' },
+  shaky: { label: 'Inseguro', cls: 'h' },
   learning: { label: 'Aprendendo', cls: '' },
   mastered: { label: 'Dominada', cls: 'g' },
 };

@@ -1,5 +1,5 @@
 // Cache offline do app (cache-first para arquivos do app; o baralho é versionado pelo nome do cache).
-const CACHE = 'sacou-v2';
+const CACHE = 'sacou-v3';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/srs.js', 'js/fx.js', 'data/deck.json',
   'fonts/jakarta.woff2', 'fonts/jakarta-ext.woff2', 'fonts/fraunces.woff2', 'fonts/fraunces-italic.woff2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

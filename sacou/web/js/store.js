@@ -8,12 +8,15 @@ export const CATS = {
   phrasal:{ label: 'Phrasal verb', long: 'Phrasal verbs', emoji: '🧩', color: '#3ddc97' },
   idiom:  { label: 'Expressão', long: 'Expressões idiomáticas', emoji: '🎭', color: '#ffc24b' },
   abrev:  { label: 'Abreviação', long: 'Abreviações da internet', emoji: '📱', color: '#5ac8fa' },
+  colloc: { label: 'Combinação', long: 'Combinações (make a decision…)', emoji: '🔗', color: '#5eead4' },
+  form:   { label: 'Flexão', long: 'Plurais e formas verbais', emoji: '🔁', color: '#93c5fd' },
   word:   { label: 'Palavra', long: 'Palavras', emoji: '📖', color: '#f78fb3' },
 };
 
 export const DECKS = [
   { id: 'expr', name: 'Conversa do dia a dia', desc: 'fair enough, my bad, no worries…', emoji: '💬', f: c => c.c === 'expr' },
   { id: 'giria', name: 'Gírias', desc: 'no cap, lowkey, salty, rizz…', emoji: '🔥', f: c => c.c === 'giria' },
+  { id: 'colloc', name: 'Combinações essenciais', desc: 'make a decision, take a shower, get ready…', emoji: '🔗', f: c => c.c === 'colloc' },
   { id: 'abrev', name: 'Abreviações da internet', desc: 'tbh, idk, smh, ngl…', emoji: '📱', f: c => c.c === 'abrev' },
   { id: 'phr-core', name: 'Phrasal verbs essenciais', desc: 'give up, figure out, hang out…', emoji: '🧩', f: c => c.c === 'phrasal' && c.k },
   { id: 'idm-core', name: 'Idioms essenciais', desc: 'piece of cake, break a leg…', emoji: '🎭', f: c => c.c === 'idiom' && c.k },
@@ -25,12 +28,13 @@ export const DECKS = [
   { id: 'w10000', name: 'Palavras 6.001–10.000', desc: 'avançado', emoji: '📙', f: c => c.c === 'word' && c.rank >= 6000 && c.rank < 10000 },
   { id: 'wall', name: 'Palavras 10.001+', desc: 'vocabulário raro e técnico', emoji: '📚', f: c => c.c === 'word' && c.rank >= 10000 },
   { id: 'phr-all', name: 'Todos os phrasal verbs', desc: 'dicionário completo', emoji: '🧱', f: c => c.c === 'phrasal' && !c.k },
+  { id: 'forms', name: 'Plurais e formas verbais', desc: 'years, doing, decided… ligadas à palavra base', emoji: '🔁', f: c => c.c === 'form' },
   { id: 'idm-all', name: 'Todas as expressões', desc: '10 mil expressões e locuções', emoji: '🗂️', f: c => c.c === 'idiom' && !c.k },
 ];
 
 export const DEFAULTS = {
   newPerDay: 25, sessionSize: 30, dir: 'en', autoSpeak: true, rate: 0.9, accent: 'en-US',
-  haptics: true, theme: 'dark', decks: ['vocab', 'expr', 'giria', 'phr-core'], retention: 0.9, sound: true, schedule: '137', sv: 3,
+  haptics: true, theme: 'dark', decks: ['vocab', 'expr', 'giria', 'colloc', 'phr-core'], retention: 0.9, sound: true, schedule: '137', sv: 4,
 };
 
 export const store = {
@@ -50,7 +54,8 @@ export const store = {
           if (st.newPerDay < 25) st.newPerDay = 25;
         }
         if (((s.settings || {}).sv || 0) < 3) st.schedule = '137'; // v3: agenda 1-3-7 como padrão
-        st.sv = 3;
+        if (((s.settings || {}).sv || 0) < 4 && !st.decks.includes('colloc')) st.decks.push('colloc'); // v4: combinações
+        st.sv = 4;
       }
     } catch { /* armazenamento indisponível: segue só na memória */ }
     const res = await fetch('data/deck.json');
