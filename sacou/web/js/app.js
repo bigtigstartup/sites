@@ -20,6 +20,18 @@ const ICON = {
   undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
 };
 
+const LISTS = [
+  { id: 'priority', name: 'Alta prioridade', desc: 'errou ou chutou recentemente — revise primeiro', emoji: '🔴', c: 'var(--bad)', empty: 'Nada urgente agora. Mandou bem!' },
+  { id: 'errors', name: 'Tudo que eu errei', desc: 'toda carta que já levou “não sabia”', emoji: '❌', c: '#ff8a65', empty: 'Você ainda não errou nenhuma carta.' },
+  { id: 'guessed', name: 'Que eu chutei', desc: 'acertou na sorte? reforce aqui', emoji: '🤔', c: 'var(--hard)', empty: 'Nenhum chute registrado ainda.' },
+  { id: 'known', name: 'Já sei', desc: 'cartas que você está acertando', emoji: '✅', c: 'var(--good)', empty: 'Quando você marcar “sabia”, as cartas aparecem aqui.' },
+];
+function listsHTML() {
+  return `<div class="lists">${LISTS.map(l => { const n = store.list(l.id).length; return `
+    <div class="lst" style="--c:${l.c}"><span class="n">${fmt(n)}</span><b>${l.emoji} ${l.name}</b><span>${l.desc}</span>
+      <div class="acts"><button class="btn sm" data-review="${l.id}" ${n ? '' : 'disabled'}>Revisar</button><button class="btn sm ghost" data-view="${l.id}">Ver</button></div></div>`; }).join('')}</div>`;
+}
+
 /* ---------------- overlays + história (botão voltar do Android / navegador) ---------------- */
 const overlays = [];
 function pushOverlay(close) { overlays.push(close); history.pushState({ ov: overlays.length }, ''); }
@@ -82,19 +94,17 @@ function viewHome(v) {
 
     <h2 class="h2">Modos de revisão</h2>
     <div class="grid2 grid-modes">
-      ${modeTile('flash', '🃏', 'Flashcards', 'O principal: vire, avalie e o app agenda a próxima revisão', '#ff6b4a', true)}
+      ${modeTile('flash', '🃏', 'Flashcards', 'O principal: vire, avalie e o app agenda a próxima revisão', '#3d8bff', true)}
       ${modeTile('quiz', '🎯', 'Quiz', 'Múltipla escolha', '#8b7cff')}
       ${modeTile('write', '⌨️', 'Escrever', 'Digite em inglês', '#3ddc97')}
       ${modeTile('listen', '🎧', 'Ouvir', 'Escute e entenda', '#5ac8fa')}
       ${modeTile('match', '🔗', 'Combinar', 'Ligue os pares', '#f78fb3')}
       ${modeTile('lightning', '⚡', 'Relâmpago', '60 segundos', '#ffc24b')}
+      ${modeTile('feynman', '🧠', 'Explicar (Feynman)', 'Explique com suas palavras', '#a78bfa')}
     </div>
 
-    <button class="deck" data-act="hard" style="margin-top:12px">
-      <span class="em" style="background:var(--bad-bg)">🎯</span>
-      <span class="info"><b>Minhas dificuldades</b><span>${diff ? `${diff} cartas marcadas como “não sabia” ou “chutei”` : 'Nenhuma ainda — elas aparecem aqui quando você errar ou chutar'}</span></span>
-      <span class="pill r">${diff}</span>
-    </button>
+    <h2 class="h2">Suas listas de revisão</h2>
+    ${listsHTML()}
 
     ${w ? `<h2 class="h2">Expressão do dia</h2>
     <section class="panel wotd" data-open="${esc(w.id)}" role="button" tabindex="0">
@@ -144,21 +154,22 @@ function viewStudy(v) {
   v.innerHTML = `
   <div class="top"><div><p class="eyebrow">Baralhos</p><h1 class="title">O que você quer <em>aprender</em>?</h1></div></div>
   <p class="muted small">Marque os baralhos de onde saem as cartas novas de cada dia. As revisões das cartas que você já viu aparecem sempre, de qualquer baralho.</p>
-  <div class="grid2" style="margin-top:16px">
-    <button class="mode" data-act="hard" style="--c:var(--bad)"><span class="ic">🎯</span><b>Difíceis</b><span>${store.difficult().length} cartas</span></button>
-    <button class="mode" data-act="star" style="--c:var(--hard)"><span class="ic">⭐</span><b>Favoritas</b><span>${store.starred().length} cartas</span></button>
+  <h2 class="h2">Suas listas de revisão</h2>${listsHTML()}
+  <div class="grid2" style="margin-top:12px">
+    <button class="mode" data-review="star" style="--c:var(--hard)"><span class="ic">⭐</span><b>Favoritas</b><span>${store.starred().length} cartas</span></button>
+    <button class="mode" data-deck="vocab" style="--c:var(--accent)"><span class="ic">🚀</span><b>Vocabulário</b><span>${fmt(store.deckCount.vocab)} palavras · estudar agora</span></button>
   </div>
   <h2 class="h2">Gírias e expressões <small>${sel.length} ativos</small></h2>
   <div class="stagger">${DECKS.slice(0, 5).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <h2 class="h2">Palavras por frequência</h2>
-  <div class="stagger">${DECKS.slice(5, 11).map(d => deckRow(d, { toggle: true })).join('')}</div>
+  <div class="stagger">${DECKS.slice(5, 12).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <h2 class="h2">Dicionário completo</h2>
-  <div class="stagger">${DECKS.slice(11).map(d => deckRow(d, { toggle: true })).join('')}</div>
+  <div class="stagger">${DECKS.slice(12).map(d => deckRow(d, { toggle: true })).join('')}</div>
   <p class="footer-note">Toque e segure um baralho para estudar só ele agora.</p>`;
 }
 
 /* ---------------- EXPLORAR ---------------- */
-const FILTERS = [['all', 'Tudo'], ['expr', '💬 Conversa'], ['giria', '🔥 Gírias'], ['phrasal', '🧩 Phrasal verbs'], ['idiom', '🎭 Expressões'], ['abrev', '📱 Abreviações'], ['word', '📖 Palavras'], ['star', '⭐ Favoritas'], ['hard', '🎯 Difíceis'], ['seen', '✓ Estudadas']];
+const FILTERS = [['all', 'Tudo'], ['expr', '💬 Conversa'], ['giria', '🔥 Gírias'], ['phrasal', '🧩 Phrasal verbs'], ['idiom', '🎭 Expressões'], ['abrev', '📱 Abreviações'], ['word', '📖 Palavras'], ['priority', '🔴 Alta prioridade'], ['errors', '❌ Errei'], ['guessed', '🤔 Chutei'], ['known', '✅ Já sei'], ['star', '⭐ Favoritas'], ['seen', '✓ Estudadas']];
 let exState = { q: '', f: 'all' };
 function viewExplore(v) {
   v.innerHTML = `
@@ -181,8 +192,7 @@ let exResults = [], exShown = 0, exObs;
 function runSearch() {
   const q = norm(exState.q), f = exState.f;
   let pool;
-  if (f === 'star') pool = store.starred().map(card);
-  else if (f === 'hard') pool = store.difficult().map(card);
+  if (LISTS.some(l => l.id === f) || f === 'star') pool = store.list(f).map(card);
   else if (f === 'seen') pool = store.seen().map(card);
   else pool = f === 'all' ? store.cards : store.cards.filter(c => c.c === f);
   if (q) {
@@ -198,7 +208,7 @@ function runSearch() {
   exResults = pool; exShown = 0;
   $('#ex-list').innerHTML = '';
   $('#ex-count').textContent = pool.length ? `${fmt(pool.length)} ${pool.length === 1 ? 'resultado' : 'resultados'}` : '';
-  if (!pool.length) $('#ex-list').innerHTML = `<div class="empty"><div class="big">🔍</div>${f === 'hard' ? 'Nenhuma dificuldade por enquanto. Ótimo sinal!' : f === 'star' ? 'Toque na ⭐ de uma carta para favoritá-la.' : 'Nada encontrado.'}</div>`;
+  if (!pool.length) $('#ex-list').innerHTML = `<div class="empty"><div class="big">🔍</div>${(LISTS.find(l => l.id === f) || {}).empty || (f === 'star' ? 'Toque na ⭐ de uma carta para favoritá-la.' : 'Nada encontrado.')}</div>`;
   moreResults();
   exObs && exObs.disconnect();
   exObs = new IntersectionObserver(e => e[0].isIntersecting && moreResults(), { rootMargin: '400px' });
@@ -317,7 +327,7 @@ function viewStats(v) {
   <h2 class="h2">Atividade <small>15 semanas</small></h2>
   <div class="panel"><div class="heat">${heat.map(l => `<i data-l="${l}"></i>`).join('')}</div></div>
 
-  <h2 class="h2">Mais difíceis ${diff.length ? '<small><button class="btn sm ghost" data-act="hard">Revisar</button></small>' : ''}</h2>
+  <h2 class="h2">Mais difíceis ${diff.length ? '<small><button class="btn sm ghost" data-review="priority">Revisar</button></small>' : ''}</h2>
   <div class="list">${diff.length ? diff.map(id => itemRow(card(id))).join('') : '<div class="empty"><div class="big">🌱</div>Quando você marcar “não sabia” ou “chutei”, as cartas aparecem aqui.</div>'}</div>`;
   countUp($$('[data-count]', v));
 }
@@ -334,7 +344,8 @@ function viewSettings(v) {
   <div>${step('newPerDay', 'Cartas novas por dia', 'Quantas palavras inéditas entram por dia', 0, 200, 5)}
   ${step('sessionSize', 'Tamanho da sessão', 'Cartas por rodada de flashcards', 10, 200, 10)}
   ${sel('dir', 'Frente do cartão', 'O que aparece primeiro', [['en', 'Inglês → Português'], ['pt', 'Português → Inglês'], ['mix', 'Misturado']])}
-  ${sel('retention', 'Meta de memória', 'Mais alta = revisões mais frequentes', [[0.85, '85% (menos revisões)'], [0.9, '90% (recomendado)'], [0.95, '95% (mais revisões)']])}</div>
+  ${sel('schedule', 'Agenda de revisão', 'Quando cada carta volta depois de “Sabia”', [['137', '1 → 3 → 7 → 14 → 30 dias (padrão)'], ['fsrs', 'Automática (FSRS, se adapta a você)']])}
+  ${sel('retention', 'Meta de memória (só na automática)', 'Mais alta = revisões mais frequentes', [[0.85, '85% (menos revisões)'], [0.9, '90% (recomendado)'], [0.95, '95% (mais revisões)']])}</div>
   <h2 class="h2">Áudio e sensações</h2>
   <div>${sw('autoSpeak', 'Pronúncia automática', 'Fala a palavra ao mostrar a carta')}
   ${sel('accent', 'Sotaque', 'Voz da pronúncia', [['en-US', '🇺🇸 Americano'], ['en-GB', '🇬🇧 Britânico'], ['en-AU', '🇦🇺 Australiano']])}
@@ -424,8 +435,7 @@ function setProg(el, done, total) { $('.s-prog i', el).style.width = (total ? do
 
 function buildQueue(opts = {}) {
   if (opts.ids) return [...opts.ids];
-  if (opts.source === 'hard') return store.difficult().slice(0, store.settings.sessionSize);
-  if (opts.source === 'star') return shuffle(store.starred()).slice(0, store.settings.sessionSize);
+  if (opts.source) { const ids = store.list(opts.source); return (opts.source === 'known' || opts.source === 'star' ? shuffle(ids) : ids).slice(0, store.settings.sessionSize); }
   const size = store.settings.sessionSize;
   let due = store.due(), news;
   if (opts.deck) {
@@ -450,7 +460,7 @@ function buildQueue(opts = {}) {
 /* ---------- FLASHCARDS ---------- */
 function startFlash(opts = {}) {
   const queue = buildQueue(opts);
-  if (!queue.length) { toast(opts.source === 'hard' ? '🎉 Nenhuma carta difícil agora!' : opts.source === 'star' ? 'Nenhuma favorita ainda' : 'Nada para revisar — escolha mais baralhos'); return; }
+  if (!queue.length) { toast(opts.source ? ((LISTS.find(l => l.id === opts.source) || {}).empty || 'Nenhuma favorita ainda') : 'Nada para revisar — escolha mais baralhos'); return; }
   openSession(s => {
     const el = s.el, res = { g: 0, h: 0, b: 0, wrong: new Set(), t0: Date.now() };
     let total = queue.length, done = 0, cur = null, flipped = false, shownAt = 0, requeued = new Map(), undo = null;
@@ -496,7 +506,7 @@ function startFlash(opts = {}) {
       if (flipped) return; flipped = true; haptic();
       $('.fc', stage).classList.add('flipped');
       const c = card(cur), p = store.prog(cur) || { st: 0 }, R = store.settings.retention;
-      const pv = g => nextLabel(review(p, g, Date.now(), R));
+      const pv = g => nextLabel(review(p, g, Date.now(), R, store.settings.schedule));
       controls.innerHTML = `<div class="answer">
         <button class="ans r" data-g="1"><span class="em">😵</span>Não sabia<small>${pv(1)}</small></button>
         <button class="ans h" data-g="2"><span class="em">🤔</span>Chutei<small>${pv(2)}</small></button>
@@ -671,6 +681,46 @@ function lev(a, b) {
   return d[m][n];
 }
 const simp = s => norm(s).replace(/[^a-z0-9' ]/g, '').replace(/\s+/g, ' ').trim();
+/* ---------- FEYNMAN: explique com suas palavras ---------- */
+function startFeynman() {
+  const ids = gamePool(8);
+  openSession(s => {
+    const el = s.el; let i = 0, score = 0;
+    el.innerHTML = `${topBar('Feynman')}<div class="s-tags"></div><div class="stage" style="align-content:center"></div>`;
+    $('[data-close]', el).onclick = s.close;
+    const stage = $('.stage', el);
+    function q() {
+      if (i >= ids.length) return endScreen(s, stage, score, ids.length, startFeynman, ' · explicadas com suas palavras');
+      const c = card(ids[i]), t0 = Date.now();
+      $('.s-tags', el).innerHTML = `<span class="pill" style="color:${CATS[c.c].color}">${CATS[c.c].emoji} ${CATS[c.c].label}</span>`;
+      stage.innerHTML = `<div style="width:100%"><div class="q-card"><p class="muted small">Técnica Feynman: explique como se fosse para uma criança</p>
+        <div class="term" style="margin-top:8px">${esc(c.t)}</div>${canSpeak() ? `<button class="iconbtn" data-say="${esc(c.t)}" style="margin:10px auto 0" aria-label="Ouvir">${ICON.speak}</button>` : ''}</div>
+        <label class="small muted" for="fy" style="display:block;margin:16px 4px 6px">1. Escreva o que significa e quando você usaria (em português ou inglês):</label>
+        <textarea id="fy" class="type-in" style="height:110px;padding:14px;font-size:16px;text-align:left;resize:none" placeholder="Ex.: é quando alguém concorda que algo é justo…"></textarea>
+        <button class="btn" data-check style="width:100%;margin-top:10px">2. Comparar com a resposta</button></div>`;
+      const ta = $('#fy', stage); setTimeout(() => ta.focus(), 300);
+      const sb = $('[data-say]', stage); if (sb) sb.onclick = () => speak(c.t);
+      $('[data-check]', stage).onclick = () => {
+        const mine = ta.value.trim();
+        stage.innerHTML = `<div style="width:100%"><div class="q-card" style="text-align:left"><div class="term" style="text-align:center">${esc(c.t)}</div>
+          ${mine ? `<p class="small muted" style="margin-top:14px">Sua explicação</p><p style="font-size:16px;margin-top:4px">${esc(mine)}</p>` : ''}
+          <p class="small muted" style="margin-top:14px">Resposta</p>${sensesHTML(c)}${exampleHTML(c)}</div>
+          <p class="muted small" style="text-align:center;margin:14px 0 4px">3. Sua explicação estava certa? Onde travou, revise.</p>
+          <div class="answer"><button class="ans r" data-g="1"><span class="em">😵</span>Errei</button><button class="ans h" data-g="2"><span class="em">🤔</span>Mais ou menos</button><button class="ans g" data-g="3"><span class="em">😎</span>Acertei</button></div></div>`;
+        if (canSpeak() && store.settings.autoSpeak) speak(c.t);
+        stage.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+          const g = +b.dataset.g; store.grade(c.id, g, Date.now() - t0); if (g >= 3) score++;
+          sound(g >= 3 ? 'good' : g === 2 ? 'hard' : 'bad'); haptic(g >= 3 ? 'success' : 'warning');
+          i++; setProg(el, i, ids.length); q();
+        });
+        stage.querySelectorAll('[data-say]').forEach(b => b.onclick = () => speak(b.dataset.say));
+      };
+      setProg(el, i, ids.length);
+    }
+    q();
+  });
+}
+
 function startWrite() {
   const ids = gamePool(10);
   openSession(s => {
@@ -797,7 +847,7 @@ function startLightning() {
 }
 
 /* ---------------- eventos globais ---------------- */
-const MODES = { flash: () => startFlash(), quiz: () => startQuiz('quiz'), write: startWrite, listen: () => startQuiz('listen'), match: startMatch, lightning: startLightning };
+const MODES = { feynman: startFeynman, flash: () => startFlash(), quiz: () => startQuiz('quiz'), write: startWrite, listen: () => startQuiz('listen'), match: startMatch, lightning: startLightning };
 document.addEventListener('click', e => {
   ripple(e);
   const t = e.target;
@@ -809,9 +859,9 @@ document.addEventListener('click', e => {
     haptic('medium');
     const a = act.dataset.act;
     if (a === 'go-flash') return startFlash(store.due().length + store.newLeft() ? {} : { extra: 10 });
-    if (a === 'hard') return startFlash({ source: 'hard' });
-    if (a === 'star') return startFlash({ source: 'star' });
   }
+  const rv = t.closest('[data-review]'); if (rv) { haptic('medium'); return startFlash({ source: rv.dataset.review }); }
+  const vw = t.closest('[data-view]'); if (vw) { haptic(); exState = { q: '', f: vw.dataset.view }; return go('explore'); }
   const tog = t.closest('[data-toggle]');
   if (tog && pressT === 'fired') { pressT = null; return; }
   if (tog) {

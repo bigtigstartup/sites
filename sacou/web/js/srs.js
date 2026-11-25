@@ -15,8 +15,33 @@ function intervalDays(s, retention) {
 }
 const d0 = g => clamp(W[4] - (g - 3) * W[5], 1, 10);
 
+// Agenda fixa "1-3-7": estuda hoje, revisa 1, 3 e 7 dias depois e depois em intervalos crescentes.
+export const LADDER = [1, 3, 7, 14, 30, 60, 120, 240, 365];
+function reviewLadder(card, grade, now) {
+  const c = { ...card };
+  c.k = c.k || 0; c.h = c.h || 0; c.n = c.n || 0;
+  if (grade === 1) c.n++; else if (grade === 2) c.h++; else c.k++;
+  c.reps = (c.reps || 0) + 1; c.lg = grade;
+  const isNew = !c.st || c.step === undefined;
+  let step = isNew ? -1 : c.step;
+  if (grade === 1) {
+    if (!isNew) c.lapses = (c.lapses || 0) + 1;
+    c.step = -1; c.st = LEARNING; c.due = now + 10 * 60e3; c.s = 0.5;
+  } else {
+    if (grade === 2) step = Math.max(0, step);          // chutei: repete o mesmo degrau
+    else if (grade === 3) step = step + 1;              // sabia: sobe um degrau
+    else step = Math.min(LADDER.length - 1, step + 2);  // fácil: pula um degrau
+    step = Math.min(LADDER.length - 1, Math.max(0, step));
+    c.step = step; c.st = REVIEW; c.s = LADDER[step];
+    c.due = startOfDay(now) + LADDER[step] * DAY + 4 * 3600e3;
+  }
+  c.last = now;
+  return c;
+}
+
 /** Aplica uma nota ao estado do cartão e devolve o novo estado. */
-export function review(card, grade, now = Date.now(), retention = 0.9) {
+export function review(card, grade, now = Date.now(), retention = 0.9, mode = '137') {
+  if (mode === '137') return reviewLadder(card, grade, now);
   const c = { ...card };
   c.k = c.k || 0; c.h = c.h || 0; c.n = c.n || 0;
   if (grade === 1) c.n++; else if (grade === 2) c.h++; else c.k++;

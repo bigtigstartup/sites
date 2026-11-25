@@ -34,7 +34,7 @@ jobs:
       - name: Criar projeto Android e ícones
         run: |
           npx cap add android
-          npx capacitor-assets generate --android --iconBackgroundColor '#ff6b4a' --splashBackgroundColor '#0e0d14'
+          npx capacitor-assets generate --android --iconBackgroundColor '#0a1c45' --splashBackgroundColor '#03050b'
           sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           npx cap sync android
       - name: Compilar

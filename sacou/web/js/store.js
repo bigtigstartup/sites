@@ -17,6 +17,7 @@ export const DECKS = [
   { id: 'abrev', name: 'Abreviações da internet', desc: 'tbh, idk, smh, ngl…', emoji: '📱', f: c => c.c === 'abrev' },
   { id: 'phr-core', name: 'Phrasal verbs essenciais', desc: 'give up, figure out, hang out…', emoji: '🧩', f: c => c.c === 'phrasal' && c.k },
   { id: 'idm-core', name: 'Idioms essenciais', desc: 'piece of cake, break a leg…', emoji: '🎭', f: c => c.c === 'idiom' && c.k },
+  { id: 'vocab', name: 'Vocabulário completo', desc: 'todas as palavras, da mais usada à mais rara', emoji: '🚀', w: 2, f: c => c.c === 'word' },
   { id: 'w100', name: 'Top 100 palavras', desc: 'as mais usadas do inglês', emoji: '🥇', f: c => c.c === 'word' && c.rank < 100 },
   { id: 'w1000', name: 'Palavras 101–1.000', desc: 'base para 80% das conversas', emoji: '📖', f: c => c.c === 'word' && c.rank >= 100 && c.rank < 1000 },
   { id: 'w3000', name: 'Palavras 1.001–3.000', desc: 'nível intermediário', emoji: '📗', f: c => c.c === 'word' && c.rank >= 1000 && c.rank < 3000 },
@@ -28,8 +29,8 @@ export const DECKS = [
 ];
 
 export const DEFAULTS = {
-  newPerDay: 20, sessionSize: 30, dir: 'en', autoSpeak: true, rate: 0.9, accent: 'en-US',
-  haptics: true, theme: 'auto', decks: ['expr', 'giria', 'phr-core', 'w100', 'w1000'], retention: 0.9, sound: true,
+  newPerDay: 25, sessionSize: 30, dir: 'en', autoSpeak: true, rate: 0.9, accent: 'en-US',
+  haptics: true, theme: 'dark', decks: ['vocab', 'expr', 'giria', 'phr-core'], retention: 0.9, sound: true, schedule: '137', sv: 3,
 };
 
 export const store = {
@@ -42,6 +43,14 @@ export const store = {
       if (raw) {
         const s = JSON.parse(raw);
         this.state = { ...this.state, ...s, settings: { ...DEFAULTS, ...(s.settings || {}) } };
+        const st = this.state.settings;
+        if (((s.settings || {}).sv || 0) < 2) { // migração v1 -> v2: visual azul-marinho e baralho de vocabulário
+          st.theme = 'dark';
+          st.decks = [...new Set(['vocab', ...st.decks.filter(d => d !== 'w100' && d !== 'w1000')])];
+          if (st.newPerDay < 25) st.newPerDay = 25;
+        }
+        if (((s.settings || {}).sv || 0) < 3) st.schedule = '137'; // v3: agenda 1-3-7 como padrão
+        st.sv = 3;
       }
     } catch { /* armazenamento indisponível: segue só na memória */ }
     const res = await fetch('data/deck.json');
@@ -76,7 +85,7 @@ export const store = {
   grade(id, g, ms = 0) {
     const prev = this.state.p[id] || { st: NEW };
     const wasNew = prev.st === undefined || prev.st === NEW;
-    const next = review(prev, g, Date.now(), this.settings.retention);
+    const next = review(prev, g, Date.now(), this.settings.retention, this.settings.schedule);
     next.star = prev.star;
     this.state.p[id] = next;
     const day = dayKey();
@@ -99,7 +108,7 @@ export const store = {
   },
   markHard(id) {
     const p = this.state.p[id];
-    const n = review(p || { st: NEW }, 1, Date.now(), this.settings.retention);
+    const n = review(p || { st: NEW }, 1, Date.now(), this.settings.retention, this.settings.schedule);
     n.star = p && p.star; n.due = Date.now();
     this.state.p[id] = n; this.save();
   },
@@ -116,16 +125,28 @@ export const store = {
   newToday() { return (this.state.log[dayKey()] || {}).nw || 0; },
   newLeft() { return Math.max(0, this.settings.newPerDay - this.newToday()); },
   newCards(n, deckIds = this.settings.decks) {
-    const fs = DECKS.filter(d => deckIds.includes(d.id)).map(d => d.f);
-    if (!fs.length || n <= 0) return [];
-    // intercala os baralhos escolhidos (um de cada)
-    const pools = fs.map(f => this.cards.filter(c => f(c) && !this.isSeen(c.id)));
-    const out = []; let i = 0;
-    while (out.length < n && pools.some(p => p.length)) {
-      const p = pools[i++ % pools.length];
-      if (p.length) out.push(p.shift().id);
+    const ds = DECKS.filter(d => deckIds.includes(d.id));
+    if (!ds.length || n <= 0) return [];
+    // intercala os baralhos escolhidos; o vocabulário tem peso maior
+    const order = ds.flatMap(d => Array(d.w || 1).fill(d));
+    const pools = new Map(ds.map(d => [d, this.cards.filter(c => d.f(c) && !this.isSeen(c.id))]));
+    const out = [], taken = new Set(); let i = 0;
+    while (out.length < n && [...pools.values()].some(p => p.length)) {
+      const p = pools.get(order[i++ % order.length]);
+      while (p.length) { const id = p.shift().id; if (!taken.has(id)) { taken.add(id); out.push(id); break; } }
     }
     return out;
+  },
+  // listas de revisão
+  list(name) {
+    const P = this.state.p, seen = this.seen();
+    const byWeak = ids => ids.sort((a, b) => weakness(P[b]) - weakness(P[a]));
+    if (name === 'priority') return this.difficult();
+    if (name === 'errors') return byWeak(seen.filter(id => (P[id].n || 0) > 0));
+    if (name === 'guessed') return byWeak(seen.filter(id => (P[id].h || 0) > 0));
+    if (name === 'known') return seen.filter(id => ['learning', 'mastered'].includes(status(P[id])) && (P[id].lg || 0) >= 3).sort((a, b) => (P[b].s || 0) - (P[a].s || 0));
+    if (name === 'star') return this.starred();
+    return [];
   },
   isSeen(id) { const p = this.state.p[id]; return !!(p && p.st); },
   seen() { return Object.keys(this.state.p).filter(id => this.isSeen(id) && this.byId.has(id)); },

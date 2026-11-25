@@ -2,7 +2,7 @@
   "appId": "app.sacou.ingles",
   "appName": "Sacou?",
   "webDir": "web",
-  "android": { "backgroundColor": "#0e0d14" },
+  "android": { "backgroundColor": "#03050b" },
   "plugins": {
     "SystemBars": { "insetsHandling": "css" },
     "StatusBar": { "overlaysWebView": false }

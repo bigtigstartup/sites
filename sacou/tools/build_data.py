@@ -69,6 +69,28 @@ for it in dict_items:
     if '-' in it['t'] or ("'" in it['t'] and it['c'] != 'word'): it['z'] = round(it['z'] - 2, 2)
     if it['t'] in ov:
         it['s'] = [['', ov[it['t']], '']] + [x for x in it['s'] if x[1] != ov[it['t']]][:2]
+# 3) palavras extras do FreeDict eng-por (meses, países, nacionalidades, plurais, etc.)
+tei = os.path.join(CACHE, '..', 'eng-por.tei')
+if os.path.exists(tei):
+    have = {it['t'].lower() for it in dict_items} | seen
+    FPOS = {'n': 'subst.', 'v': 'verbo', 'vt': 'verbo', 'vi': 'verbo', 'adj': 'adj.', 'adv': 'adv.', 'prep': 'prep.', 'pron': 'pron.', 'conj': 'conj.', 'interj': 'interj.', 'num': 'num.'}
+    for e in re.findall(r'<entry.*?</entry>', open(tei, encoding='utf8').read(), re.S):
+        o = re.search(r'<orth>(.*?)</orth>', e)
+        if not o: continue
+        w = o.group(1).strip(); k = w.lower()
+        if k in have or not re.fullmatch(r'[a-z]{2,}', k): continue
+        z = zipf_frequency(k, 'en')
+        if z < 2.5: continue
+        pos = re.search(r'<pos>(.*?)</pos>', e)
+        tr = []
+        for q in re.findall(r'<quote>(.*?)</quote>', e):
+            q = clean(q)
+            if q and q not in tr and len(q) < 80: tr.append(q)
+        if not tr or all(t.lower() == k for t in tr): continue
+        if all(t[:1].isupper() for t in tr): w = k.capitalize()  # nomes próprios: English, June, Brazil
+        else: w = k
+        have.add(k)
+        dict_items.append({'t': w, 'c': 'word', 's': [[FPOS.get(pos.group(1) if pos else '', ''), ', '.join(tr[:3]), '']], 'z': round(z, 2)})
 dict_items.sort(key=lambda x: -x['z'])
 # curadoria: frequência para ordenar dentro da categoria
 for it in items: it['z'] = round(zipf_frequency(it['t'], 'en'), 2)
