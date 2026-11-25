@@ -6,6 +6,7 @@ on:
     paths:
       - "alternativa-modas/**"
       - "ln-store/**"
+      - "sacou/**"
       - ".github/workflows/publicar-vitrines.yml"
   workflow_dispatch:
 

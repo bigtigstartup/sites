@@ -1,0 +1,66 @@
+name: Sacou — gerar APK Android
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "sacou/**"
+      - ".github/workflows/sacou-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sacou
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sacou/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - name: Instalar dependências
+        run: npm ci
+      - name: Criar projeto Android e ícones
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#0a1c45' --splashBackgroundColor '#03050b'
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          npx cap sync android
+      - name: Compilar
+        working-directory: sacou/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Assinar APK
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks signing/sacou.keystore --ks-pass pass:sacou-app-2026 --ks-key-alias sacou --key-pass pass:sacou-app-2026 --out Sacou.apk aligned.apk
+          $BT/apksigner verify --print-certs Sacou.apk | head -3
+          ls -la Sacou.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sacou-apk
+          path: sacou/Sacou.apk
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sacou-v1.0.${{ github.run_number }}
+          name: Sacou? 1.0.${{ github.run_number }} (Android)
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            APK do app **Sacou?** — revisão de palavras, gírias e expressões em inglês.
+            Baixe `Sacou.apk` no celular Android, abra e permita "instalar apps desta fonte".
+          files: sacou/Sacou.apk
