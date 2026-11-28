@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">GoatCam</string>
+    <string name="info_title">Info do dispositivo</string>
+    <string name="mode_photo">FOTO</string>
+    <string name="mode_video">VÍDEO</string>
+    <string name="switch_camera">Trocar câmera</string>
+    <string name="shutter">Disparar</string>
+    <string name="info">Info</string>
+    <string name="open_camera">Abrir câmera</string>
+    <string name="detecting">Detectando recursos da câmera…</string>
+    <string name="no_60">60fps não é liberado para apps de terceiros nesta câmera. Usando 30fps.</string>
+    <string name="perm_needed">Permissão de câmera necessária.</string>
+</resources>
