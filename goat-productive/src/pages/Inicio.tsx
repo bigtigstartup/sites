@@ -15,13 +15,14 @@ export function Inicio() {
   }, [])
   const dados = useHoras()
 
-  const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+  // Usa o "agora" que se atualiza sozinho, assim a data vira à meia-noite
+  const dataHoje = new Date(dados?.agora ?? 0).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
     <section>
       <header className="mb-5">
         <h1 className="text-2xl font-semibold">Início</h1>
-        <p className="text-sm text-suave first-letter:uppercase">{dataHoje}</p>
+        {dados && <p className="text-sm text-suave first-letter:uppercase">{dataHoje}</p>}
       </header>
 
       {!dados ? (
