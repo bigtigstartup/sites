@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+/*
+  CORES DO APP (tema escuro)
+  Ficam todas aqui para você mudar num lugar só.
+  No código, use classes como bg-fundo, text-texto, border-borda...
+*/
+@theme {
+  --color-fundo: #0a0a0a;          /* preto base */
+  --color-superficie: #1c1c1e;     /* cinza dos cards */
+  --color-marinho: #0b1a33;        /* azul-marinho discreto */
+  --color-azul: #5b8def;           /* destaque azul (links, progresso) */
+  --color-texto: #f2f2f3;          /* texto principal */
+  --color-suave: #a1a1aa;          /* texto secundário */
+  --color-borda: rgb(255 255 255 / 0.08); /* bordas finas */
+  --color-fogo: #f97316;           /* laranja: SÓ para o foguinho */
+  --color-fogo-forte: #ef4444;     /* vermelho: SÓ para o foguinho */
+  --color-sucesso: #34d399;
+  --color-perigo: #f87171;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-texto);
+  background-color: var(--color-fundo);
+  /* Degradê suave: preto → cinza → azul-marinho */
+  background-image: linear-gradient(160deg, #0a0a0a 0%, #1c1c1e 55%, #0b1a33 100%);
+  background-attachment: fixed;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Card com efeito de vidro e leve brilho na borda de cima */
+@utility vidro {
+  background: rgb(28 28 30 / 0.55);
+  border: 1px solid var(--color-borda);
+  border-radius: 1rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 8px 30px rgb(0 0 0 / 0.35);
+}
+
+/* Contorno visível quando você navega pelo teclado (Tab) */
+:focus-visible {
+  outline: 2px solid var(--color-azul);
+  outline-offset: 2px;
+}
+
+/* Quem pede "menos movimento" no sistema não vê animações */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

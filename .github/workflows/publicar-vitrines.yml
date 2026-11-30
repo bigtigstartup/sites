@@ -6,6 +6,7 @@ on:
     paths:
       - "alternativa-modas/**"
       - "ln-store/**"
+      - "goat-productive/**"
       - ".github/workflows/publicar-vitrines.yml"
   workflow_dispatch:
 
@@ -26,10 +27,29 @@ jobs:
         uses: actions/checkout@v4
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
+      # GOAT Productive precisa ser compilado (React + TypeScript) antes de publicar
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: goat-productive/package-lock.json
+      - name: Testar e compilar GOAT Productive
+        working-directory: goat-productive
+        run: |
+          npm ci
+          npm test
+          npm run build
+      # Monta a pasta final: vitrines como estão + app compilado
+      - name: Montar pasta publicada
+        run: |
+          mkdir -p _site
+          cp -r alternativa-modas ln-store README.md _site/
+          cp -r goat-productive/dist _site/goat-productive
       - name: Preparar arquivos do site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: "."
+          path: "_site"
 
   deploy:
     environment:
