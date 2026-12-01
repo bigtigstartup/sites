@@ -74,3 +74,11 @@ export function formatarCronometro(segundos: number): string {
 }
 
 export const NOMES_DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+
+/** Rótulo dos botões rápidos: 90 → "+1h30" ; 15 → "+15m" ; 60 → "+1h". */
+export function rotuloRapido(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h === 0) return `+${m}m`
+  return m ? `+${h}h${doisDigitos(m)}` : `+${h}h`
+}

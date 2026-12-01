@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, Plus } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { db, type Categoria } from '../db/banco'
-import { arquivarCategoria, salvarCategoria } from '../lib/horas'
+import { arquivarCategoria, moverCategoria, salvarCategoria } from '../lib/horas'
 import { NOMES_DIAS } from '../lib/tempo'
 
 /*
@@ -26,7 +26,7 @@ export function EditorCategorias() {
       </p>
 
       <div className="flex flex-col gap-3">
-        {categorias?.map((c) => <FormCategoria key={c.id} categoria={c} />)}
+        {categorias?.map((c, i) => <FormCategoria key={c.id} categoria={c} primeira={i === 0} ultima={i === categorias.length - 1} />)}
         {criando && <FormCategoria aoTerminar={() => setCriando(false)} />}
       </div>
 
@@ -43,7 +43,7 @@ export function EditorCategorias() {
   )
 }
 
-function FormCategoria({ categoria, aoTerminar }: { categoria?: Categoria; aoTerminar?: () => void }) {
+function FormCategoria({ categoria, aoTerminar, primeira, ultima }: { categoria?: Categoria; aoTerminar?: () => void; primeira?: boolean; ultima?: boolean }) {
   const [nome, setNome] = useState(categoria?.nome ?? '')
   const [cor, setCor] = useState(categoria?.cor ?? CORES[0])
   // Guardamos as horas como texto enquanto você digita (aceita vírgula)
@@ -87,7 +87,7 @@ function FormCategoria({ categoria, aoTerminar }: { categoria?: Categoria; aoTer
         </label>
         <fieldset>
           <legend className="mb-1 text-xs text-suave">Cor</legend>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {CORES.map((opcao) => (
               <button
                 key={opcao}
@@ -99,6 +99,15 @@ function FormCategoria({ categoria, aoTerminar }: { categoria?: Categoria; aoTer
                 style={{ background: opcao }}
               />
             ))}
+            {/* Qualquer outra cor */}
+            <label
+              className={`relative size-7 cursor-pointer overflow-hidden rounded-full border-2 ${CORES.includes(cor) ? 'border-borda' : 'border-white'}`}
+              style={{ background: CORES.includes(cor) ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : cor }}
+              title="Outra cor"
+            >
+              <span className="sr-only">Outra cor</span>
+              <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
+            </label>
           </div>
         </fieldset>
       </div>
@@ -129,6 +138,16 @@ function FormCategoria({ categoria, aoTerminar }: { categoria?: Categoria; aoTer
         <button type="button" onClick={arquivar} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-suave hover:text-perigo">
           {categoria ? <><Archive className="size-4" aria-hidden /> Arquivar</> : 'Cancelar'}
         </button>
+        {categoria && (
+          <span className="ml-auto flex">
+            <button type="button" disabled={primeira} onClick={() => moverCategoria(categoria.id!, -1)} aria-label={`Subir ${categoria.nome}`} className="rounded p-2 text-suave hover:text-texto disabled:opacity-30">
+              <ArrowUp className="size-4" aria-hidden />
+            </button>
+            <button type="button" disabled={ultima} onClick={() => moverCategoria(categoria.id!, 1)} aria-label={`Descer ${categoria.nome}`} className="rounded p-2 text-suave hover:text-texto disabled:opacity-30">
+              <ArrowDown className="size-4" aria-hidden />
+            </button>
+          </span>
+        )}
         {aviso && (
           <span role="status" className={`text-sm ${aviso.ok ? 'text-sucesso' : 'text-perigo'}`}>{aviso.texto}</span>
         )}

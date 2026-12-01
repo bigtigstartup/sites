@@ -5,6 +5,7 @@ import { FilePlus, Star, Trash2 } from 'lucide-react'
 import { db, type Pagina } from '../db/banco'
 import { apagarPagina, atualizarPagina, caminhoAte, criarPagina, textoDosBlocos } from '../lib/paginas'
 import { useAutoSalvar } from '../hooks/useAutoSalvar'
+import type { EstadoSalvo } from '../components/EditorBlocos'
 import { Botao, IndicadorSalvo } from '../components/ui'
 
 // O editor é pesado: só baixa quando uma página é aberta
@@ -32,14 +33,11 @@ function Conteudo({ inicial }: { inicial: Pagina }) {
   const todas = useLiveQuery(() => db.paginas.toArray())
   const atual = todas?.find((p) => p.id === inicial.id) ?? inicial // favorito/ícone sempre atualizados
   const [titulo, setTitulo] = useState(inicial.titulo)
-  const [blocos, setBlocos] = useState<unknown[] | null>(null)
+  const [estadoBlocos, setEstadoBlocos] = useState<EstadoSalvo>('salvo')
   const [escolhendoIcone, setEscolhendoIcone] = useState(false)
 
   // Salvamento automático do título e do conteúdo
   const estadoTitulo = useAutoSalvar(titulo, (t) => atualizarPagina(inicial.id!, { titulo: t.trim() }), 400)
-  const estadoBlocos = useAutoSalvar(blocos, async (b) => {
-    if (b) await atualizarPagina(inicial.id!, { conteudo: b, texto: textoDosBlocos(b) })
-  })
   const estado = estadoTitulo === 'erro' || estadoBlocos === 'erro' ? 'erro' : estadoTitulo === 'pendente' || estadoBlocos === 'pendente' ? 'pendente' : 'salvo'
 
   const caminho = todas ? caminhoAte(todas, inicial.id!).slice(0, -1) : []
@@ -142,7 +140,7 @@ function Conteudo({ inicial }: { inicial: Pagina }) {
       )}
 
       <Suspense fallback={<p className="text-sm text-suave">Abrindo editor…</p>}>
-        <EditorBlocos conteudo={inicial.conteudo} aoMudar={setBlocos} />
+        <EditorBlocos conteudo={inicial.conteudo} salvar={(b) => atualizarPagina(inicial.id!, { conteudo: b, texto: textoDosBlocos(b) })} aoEstado={setEstadoBlocos} />
       </Suspense>
 
       <div className="mt-10">

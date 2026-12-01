@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { atualizarFormatoRoteiro } from '../lib/roteiroMigracao'
 
 /*
   BANCO DE DADOS LOCAL
@@ -59,6 +60,15 @@ export interface HistoricoMetas {
   metas: Record<number, number[]>
 }
 
+/**
+ * Meta SÓ de um dia específico (ex.: hoje quero 3h de Estudo em vez de 2h).
+ * metas = { categoriaId: minutos }. Categorias fora daqui usam a meta normal.
+ */
+export interface MetaDoDia {
+  dia: string
+  metas: Record<number, number>
+}
+
 // ---------- METAS ----------
 
 export type CategoriaMeta = 'estudo' | 'dinheiro' | 'youtube' | 'pessoal'
@@ -111,26 +121,15 @@ export interface Pagina {
 
 export type StatusRoteiro = 'ideia' | 'roteiro' | 'gravacao' | 'edicao' | 'postado'
 
-export interface Cena {
-  id: string
-  titulo: string
-  texto: string
-}
-
-export interface NotaEdicao {
-  id: string
-  tipo: 'meme' | 'som' | 'zoom' | 'outro'
-  texto: string
-}
-
+/**
+ * Roteiro = uma página livre em blocos (igual às Páginas) + etapa do quadro.
+ * conteudo = blocos do editor; texto = texto puro (para o resumo no cartão).
+ */
 export interface Roteiro {
   id?: number
   titulo: string
-  gancho: string
-  cenas: Cena[]
-  notasEdicao: NotaEdicao[]
-  thumbnailIdeia: string
-  thumbnailImagem: string | null // imagem em data URL
+  conteudo: unknown[]
+  texto: string
   status: StatusRoteiro
   ordem: number
   criadoEm: number
@@ -165,6 +164,7 @@ export class BancoGoat extends Dexie {
   categorias!: EntityTable<Categoria, 'id'>
   sessoes!: EntityTable<Sessao, 'id'>
   historicoMetas!: EntityTable<HistoricoMetas, 'desde'>
+  metasDia!: EntityTable<MetaDoDia, 'dia'>
   metas!: EntityTable<Meta, 'id'>
   paginas!: EntityTable<Pagina, 'id'>
   roteiros!: EntityTable<Roteiro, 'id'>
@@ -196,6 +196,28 @@ export class BancoGoat extends Dexie {
       metasFinanceiras: '++id',
       aportes: '++id, metaId',
     })
+    // Versão 4: metas só do dia + roteiros viram página livre (converte os antigos)
+    this.version(4)
+      .stores({
+        config: 'chave',
+        categorias: '++id, ordem',
+        sessoes: '++id, categoriaId, inicio',
+        historicoMetas: 'desde',
+        metasDia: 'dia',
+        metas: '++id, paiId, status, ordem',
+        paginas: '++id, paiId, favorito, atualizadaEm',
+        roteiros: '++id, status, ordem',
+        metasFinanceiras: '++id',
+        aportes: '++id, metaId',
+      })
+      .upgrade((tx) =>
+        tx
+          .table('roteiros')
+          .toCollection()
+          .modify((r: Record<string, unknown>, ref: { value: Record<string, unknown> }) => {
+            ref.value = atualizarFormatoRoteiro(r)
+          }),
+      )
   }
 }
 

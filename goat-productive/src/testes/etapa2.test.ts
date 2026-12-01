@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HistoricoMetas, Sessao } from '../db/banco'
 import { db } from '../db/banco'
-import { calcularFoguinho, nivelDoFogo, statusDoDia } from '../lib/foguinho'
-import { segundosPorDia, formatarDuracao, inicioDoDia } from '../lib/tempo'
+import { calcularFoguinho, metasEfetivas, nivelDoFogo, statusDoDia } from '../lib/foguinho'
+import { segundosPorDia, formatarDuracao, inicioDoDia, rotuloRapido } from '../lib/tempo'
 import {
   arquivarCategoria,
+  editarSessao,
+  lancarIntervalo,
+  salvarBotoesRapidos,
+  lerBotoesRapidos,
+  salvarMetasDoDia,
   garantirCategoriasIniciais,
   iniciarCronometro,
   lancarTempo,
@@ -107,6 +112,7 @@ describe('ações de horas (banco)', () => {
     await iniciarCronometro(1)
     vi.setSystemTime(em('2026-11-30', 15, 30))
     await iniciarCronometro(2)
+    vi.setSystemTime(em('2026-11-30', 16))
     const rodando = (await db.sessoes.toArray()).filter((s) => s.fim === null)
     expect(rodando.map((s) => s.categoriaId)).toEqual([2])
     await pausarCronometro()
@@ -143,5 +149,51 @@ describe('ações de horas (banco)', () => {
     await iniciarCronometro(b.id!)
     await arquivarCategoria(a.id!)
     expect((await db.sessoes.toArray())[0].fim).toBeNull()
+  })
+
+  it('play/pause sem querer (menos de 10s) não vira registro', async () => {
+    await iniciarCronometro(1)
+    vi.setSystemTime(em('2026-11-30', 15) + 5_000)
+    await pausarCronometro()
+    expect(await db.sessoes.count()).toBe(0)
+  })
+
+  it('lança por horário, inclusive passando da meia-noite', async () => {
+    expect(await lancarIntervalo(1, '2026-11-29', '14:00', '16:30')).toBeNull()
+    expect(await lancarIntervalo(1, '2026-11-29', '23:00', '01:00')).toBeNull()
+    expect(await lancarIntervalo(1, '2026-11-30', '14:00', '18:00')).toMatch(/não terminou/)
+    expect(await lancarIntervalo(1, '2026-11-29', '25:00', '26:00')).toMatch(/formato/)
+    const [a, b] = await db.sessoes.toArray()
+    expect(a.fim! - a.inicio).toBe(150 * 60_000)
+    expect(b.fim! - b.inicio).toBe(120 * 60_000)
+  })
+
+  it('edita registro e valida horários', async () => {
+    const id = (await db.sessoes.add({ categoriaId: 1, inicio: em('2026-11-30', 10), fim: em('2026-11-30', 11), origem: 'manual' })) as number
+    expect(await editarSessao(id, { categoriaId: 2, inicio: em('2026-11-30', 11), fim: em('2026-11-30', 10) })).toMatch(/depois do início/)
+    expect(await editarSessao(id, { categoriaId: 2, inicio: em('2026-11-30', 9), fim: em('2026-11-30', 12) })).toBeNull()
+    const s = await db.sessoes.get(id)
+    expect([s!.categoriaId, (s!.fim! - s!.inicio) / 3_600_000]).toEqual([2, 3])
+  })
+
+  it('botões rápidos: ordena, tira repetidos e exige pelo menos um', async () => {
+    expect(await lerBotoesRapidos()).toEqual([15, 30, 60, 120])
+    expect(await salvarBotoesRapidos([90, 45, 45])).toBeNull()
+    expect(await lerBotoesRapidos()).toEqual([45, 90])
+    expect(await salvarBotoesRapidos([])).toMatch(/pelo menos um/)
+    expect(rotuloRapido(90)).toBe('+1h30')
+  })
+
+  it('meta só de hoje muda o foguinho só naquele dia', async () => {
+    const hist: HistoricoMetas[] = [{ desde: '2026-01-01', metas: { 1: [60, 60, 60, 60, 60, 60, 60] } }]
+    await salvarMetasDoDia('2026-11-30', { 1: 30 })
+    const doDia = await db.metasDia.toArray()
+    expect(metasEfetivas(hist, doDia, '2026-11-30')[1][1]).toBe(30) // segunda
+    expect(metasEfetivas(hist, doDia, '2026-11-29')[1][0]).toBe(60)
+    const sessoes = [bloco(1, '2026-11-30', 0.5, 8)]
+    expect(calcularFoguinho(sessoes, hist, em('2026-11-30', 15), doDia).hoje).toBe('cumprido')
+    expect(calcularFoguinho(sessoes, hist, em('2026-11-30', 15), []).hoje).toBe('pendente')
+    await salvarMetasDoDia('2026-11-30', {})
+    expect(await db.metasDia.count()).toBe(0)
   })
 })

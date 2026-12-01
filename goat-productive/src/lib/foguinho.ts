@@ -10,7 +10,7 @@
   - Recorde = a maior sequência que já existiu.
 */
 
-import type { HistoricoMetas, Sessao } from '../db/banco'
+import type { HistoricoMetas, MetaDoDia, Sessao } from '../db/banco'
 import { chaveDia, diaDaSemana, segundosPorDia, somarDias } from './tempo'
 
 export type StatusDia = 'cumprido' | 'falhou' | 'folga' | 'pendente'
@@ -28,6 +28,25 @@ export function metasVigentes(historico: HistoricoMetas[], dia: string): Record<
   let escolhido = ordenado[0] // dias antes da 1ª foto usam a 1ª foto
   for (const h of ordenado) if (h.desde <= dia) escolhido = h
   return escolhido.metas
+}
+
+/**
+ * Metas que valem num dia, já aplicando a meta "só deste dia", se existir.
+ * Formato igual ao do histórico: { categoriaId: [7 dias da semana] }.
+ */
+export function metasEfetivas(historico: HistoricoMetas[], doDia: MetaDoDia[], dia: string): Record<number, number[]> {
+  const base = metasVigentes(historico, dia)
+  const especial = doDia.find((m) => m.dia === dia)
+  if (!especial) return base
+  const semana = diaDaSemana(dia)
+  const resultado: Record<number, number[]> = {}
+  for (const [id, m] of Object.entries(base)) resultado[Number(id)] = [...m]
+  for (const [id, minutos] of Object.entries(especial.metas)) {
+    const lista = resultado[Number(id)] ?? [0, 0, 0, 0, 0, 0, 0]
+    lista[semana] = minutos
+    resultado[Number(id)] = lista
+  }
+  return resultado
 }
 
 /** Decide o status de um dia. */
@@ -50,10 +69,11 @@ export function calcularFoguinho(
   sessoes: Sessao[],
   historico: HistoricoMetas[],
   agora: number,
+  doDia: MetaDoDia[] = [],
 ): ResultadoFoguinho {
   const hoje = chaveDia(agora)
   const porDia = segundosPorDia(sessoes, agora)
-  const statusHoje = statusDoDia(hoje, hoje, metasVigentes(historico, hoje), porDia[hoje])
+  const statusHoje = statusDoDia(hoje, hoje, metasEfetivas(historico, doDia, hoje), porDia[hoje])
 
   // A contagem começa no primeiro dia em que você registrou tempo.
   const dias = Object.keys(porDia).sort()
@@ -62,7 +82,7 @@ export function calcularFoguinho(
   let atual = 0
   let recorde = 0
   for (let dia = dias[0]; dia <= hoje; dia = somarDias(dia, 1)) {
-    const status = statusDoDia(dia, hoje, metasVigentes(historico, dia), porDia[dia])
+    const status = statusDoDia(dia, hoje, metasEfetivas(historico, doDia, dia), porDia[dia])
     if (status === 'cumprido') atual++
     else if (status === 'falhou') atual = 0
     recorde = Math.max(recorde, atual)

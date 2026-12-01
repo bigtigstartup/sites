@@ -1,4 +1,5 @@
 import { db } from '../db/banco'
+import { atualizarFormatoRoteiro } from './roteiroMigracao'
 
 /*
   BACKUP
@@ -45,7 +46,11 @@ export async function restaurarBackup(conteudo: unknown): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     for (const tabela of db.tables) {
       await tabela.clear()
-      const linhas = tabelas[tabela.name]
+      let linhas = tabelas[tabela.name]
+      // Backup antigo: converte roteiros para o formato atual
+      if (tabela.name === 'roteiros' && Array.isArray(linhas)) {
+        linhas = linhas.map((r) => atualizarFormatoRoteiro(r as Record<string, unknown>))
+      }
       if (Array.isArray(linhas) && linhas.length) await tabela.bulkAdd(linhas)
     }
   })

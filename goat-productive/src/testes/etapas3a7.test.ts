@@ -110,3 +110,24 @@ describe('páginas', () => {
     expect((await db.paginas.toArray()).map((p) => p.id)).toEqual([outra])
   })
 })
+
+import { atualizarFormatoRoteiro, roteiroAntigoParaBlocos } from '../lib/roteiroMigracao'
+import { primeiraImagem } from '../lib/roteiros'
+
+describe('roteiros: conversão do formato antigo', () => {
+  it('transforma gancho, cenas, notas e thumbnail em blocos', () => {
+    const antigo = {
+      id: 1, titulo: 'Vídeo', status: 'ideia', gancho: 'Olha isso', cenas: [{ id: 'a', titulo: 'Cena 1', texto: 'linha 1\nlinha 2' }, { id: 'b', titulo: 'Cena 2', texto: '' }],
+      notasEdicao: [{ id: 'n', tipo: 'zoom', texto: 'no 0:45' }], thumbnailIdeia: 'cara de susto', thumbnailImagem: 'data:image/png;base64,xx',
+    }
+    const novo = atualizarFormatoRoteiro(antigo) as Record<string, unknown>
+    expect(novo.gancho).toBeUndefined()
+    const tipos = (novo.conteudo as { type: string }[]).map((b) => b.type)
+    expect(tipos).toEqual(['heading', 'paragraph', 'heading', 'heading', 'paragraph', 'paragraph', 'heading', 'bulletListItem', 'heading', 'paragraph', 'image'])
+    expect(novo.texto).toContain('🔍 Zoom: no 0:45')
+    expect(primeiraImagem(novo.conteudo as unknown[])).toBe('data:image/png;base64,xx')
+    // Já no formato novo: não mexe
+    expect(atualizarFormatoRoteiro(novo)).toBe(novo)
+    expect(roteiroAntigoParaBlocos({ cenas: [{ titulo: 'Cena 1', texto: '' }] })).toEqual([])
+  })
+})

@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { ImageIcon, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { db, type Roteiro, type StatusRoteiro } from '../db/banco'
-import { ETAPAS_ROTEIRO, atualizarRoteiro, criarRoteiro } from '../lib/roteiros'
+import { ETAPAS_ROTEIRO, atualizarRoteiro, criarRoteiro, primeiraImagem } from '../lib/roteiros'
 import { Kanban } from '../components/Kanban'
 import { Botao, Cabecalho } from '../components/ui'
 
@@ -49,21 +49,15 @@ export function Roteiros() {
 }
 
 function CartaoRoteiro({ roteiro: r, abrir }: { roteiro: Roteiro; abrir: () => void }) {
+  const capa = primeiraImagem(r.conteudo) // a primeira imagem do roteiro vira a capa
   return (
     <div className="vidro overflow-hidden rounded-xl">
-      {r.thumbnailImagem ? (
-        <img src={r.thumbnailImagem} alt="" className="aspect-video w-full object-cover" />
-      ) : null}
+      {capa && <img src={capa} alt="" className="aspect-video w-full object-cover" />}
       <div className="p-3">
         <button type="button" onClick={abrir} className="text-left text-sm font-medium hover:underline">
           {r.titulo || 'Sem título'}
         </button>
-        {r.gancho && <p className="mt-1 line-clamp-2 text-xs text-suave">{r.gancho}</p>}
-        <p className="mt-2 flex items-center gap-2 text-[11px] text-suave">
-          {r.cenas.length} {r.cenas.length === 1 ? 'cena' : 'cenas'}
-          {r.notasEdicao.length > 0 && ` · ${r.notasEdicao.length} notas`}
-          {!r.thumbnailImagem && r.thumbnailIdeia && <ImageIcon className="size-3" aria-label="Tem ideia de thumbnail" />}
-        </p>
+        {r.texto && <p className="mt-1 line-clamp-3 text-xs text-suave">{r.texto}</p>}
       </div>
     </div>
   )

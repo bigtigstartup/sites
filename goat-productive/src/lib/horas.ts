@@ -6,7 +6,7 @@
 */
 
 import { db, lerConfig, salvarConfig, type Categoria } from '../db/banco'
-import { UM_MINUTO, chaveDia, inicioDoDia } from './tempo'
+import { UM_MINUTO, chaveDia, inicioDoDia, somarDias } from './tempo'
 
 const h = (horas: number) => horas * 60 // horas → minutos
 
@@ -75,12 +75,23 @@ export async function arquivarCategoria(id: number): Promise<void> {
   })
 }
 
-/** Fecha o cronômetro que estiver rodando (se houver; opcionalmente só de uma categoria). */
+/** Abaixo disso, play/pause foi sem querer e o registro é descartado. */
+export const MINIMO_CRONOMETRO_MS = 10_000
+
+/**
+ * Fecha o cronômetro que estiver rodando (se houver; opcionalmente só de uma categoria).
+ * Se rodou menos de 10 segundos, apaga em vez de guardar (evita registros de "0m").
+ */
 export async function pausarCronometro(categoriaId?: number): Promise<void> {
   const agora = Date.now()
-  await db.sessoes
-    .filter((s) => s.fim === null && (categoriaId === undefined || s.categoriaId === categoriaId))
-    .modify({ fim: agora })
+  const rodando = db.sessoes.filter((s) => s.fim === null && (categoriaId === undefined || s.categoriaId === categoriaId))
+  await db.transaction('rw', db.sessoes, async () => {
+    const lista = await rodando.toArray()
+    for (const s of lista) {
+      if (agora - s.inicio < MINIMO_CRONOMETRO_MS) await db.sessoes.delete(s.id!)
+      else await db.sessoes.update(s.id!, { fim: agora })
+    }
+  })
 }
 
 /** Dá play numa categoria. Se outra estava rodando, ela é pausada antes. */
@@ -124,4 +135,80 @@ export async function lancarTempo(categoriaId: number, minutos: number, dia?: st
 /** Apaga um registro de tempo (para corrigir erros). */
 export async function apagarSessao(id: number): Promise<void> {
   await db.sessoes.delete(id)
+}
+
+/** "14:30" → minutos desde a meia-noite (870). null se inválido. */
+export function lerHorario(texto: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(texto.trim())
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (h > 23 || min > 59) return null
+  return h * 60 + min
+}
+
+/**
+ * Lança um bloco com horário de início e fim (ex.: das 14:00 às 16:30).
+ * Se o fim for menor que o início, entende que passou da meia-noite.
+ */
+export async function lancarIntervalo(categoriaId: number, dia: string, de: string, ate: string) {
+  const ini = lerHorario(de)
+  const fim = lerHorario(ate)
+  if (ini === null || fim === null) return 'Use horários no formato 14:30.'
+  if (ini === fim) return 'O início e o fim não podem ser iguais.'
+  const inicioMs = inicioDoDia(dia).getTime() + ini * UM_MINUTO
+  const fimMs = fim > ini ? inicioDoDia(dia).getTime() + fim * UM_MINUTO : inicioDoDia(somarDias(dia, 1)).getTime() + fim * UM_MINUTO
+  if (fimMs > Date.now()) return 'Esse horário ainda não terminou.'
+  await db.sessoes.add({ categoriaId, inicio: inicioMs, fim: fimMs, origem: 'manual' })
+  return null
+}
+
+/** Corrige um registro: categoria e horários. Devolve erro ou null. */
+export async function editarSessao(id: number, dados: { categoriaId: number; inicio: number; fim: number | null }) {
+  if (dados.fim !== null && dados.fim <= dados.inicio) return 'O fim precisa ser depois do início.'
+  if (dados.inicio > Date.now() || (dados.fim ?? 0) > Date.now()) return 'Não dá para registrar no futuro.'
+  if (dados.fim !== null && dados.fim - dados.inicio > 24 * 60 * UM_MINUTO) return 'No máximo 24 horas por registro.'
+  await db.sessoes.update(id, dados)
+  return null
+}
+
+/**
+ * Define metas SÓ para um dia (ex.: hoje). metas = { categoriaId: minutos }.
+ * Passar um objeto vazio volta tudo ao padrão da semana.
+ */
+export async function salvarMetasDoDia(dia: string, metas: Record<number, number>) {
+  for (const m of Object.values(metas)) {
+    if (!Number.isFinite(m) || m < 0 || m > 24 * 60) return 'Cada meta deve ficar entre 0 e 24 horas.'
+  }
+  if (Object.keys(metas).length === 0) await db.metasDia.delete(dia)
+  else await db.metasDia.put({ dia, metas })
+  return null
+}
+
+// ---------- Botões rápidos ----------
+
+export const BOTOES_PADRAO = [15, 30, 60, 120]
+
+export async function lerBotoesRapidos(): Promise<number[]> {
+  return (await lerConfig<number[]>('botoesRapidos')) ?? BOTOES_PADRAO
+}
+
+export async function salvarBotoesRapidos(minutos: number[]) {
+  const limpos = [...new Set(minutos.map(Math.round))].filter((m) => m >= 1 && m <= 24 * 60).sort((a, b) => a - b)
+  if (limpos.length === 0) return 'Deixe pelo menos um botão.'
+  if (limpos.length > 8) return 'No máximo 8 botões.'
+  await salvarConfig('botoesRapidos', limpos)
+  return null
+}
+
+/** Sobe (-1) ou desce (+1) uma categoria na lista. */
+export async function moverCategoria(id: number, direcao: -1 | 1) {
+  await db.transaction('rw', db.categorias, async () => {
+    const lista = await db.categorias.orderBy('ordem').filter((c) => !c.arquivada).toArray()
+    const i = lista.findIndex((c) => c.id === id)
+    const j = i + direcao
+    if (i < 0 || j < 0 || j >= lista.length) return
+    ;[lista[i], lista[j]] = [lista[j], lista[i]]
+    await Promise.all(lista.map((c, ordem) => db.categorias.update(c.id!, { ordem })))
+  })
 }

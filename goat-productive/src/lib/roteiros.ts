@@ -4,7 +4,6 @@
 */
 
 import { db, type Roteiro, type StatusRoteiro } from '../db/banco'
-import { novoId } from './util'
 
 export const ETAPAS_ROTEIRO: { id: StatusRoteiro; rotulo: string }[] = [
   { id: 'ideia', rotulo: 'Ideia' },
@@ -14,22 +13,12 @@ export const ETAPAS_ROTEIRO: { id: StatusRoteiro; rotulo: string }[] = [
   { id: 'postado', rotulo: 'Postado' },
 ]
 
-export const TIPOS_NOTA = {
-  meme: '😂 Meme',
-  som: '🔊 Efeito sonoro',
-  zoom: '🔍 Zoom',
-  outro: '✏️ Outro',
-} as const
-
 export async function criarRoteiro(titulo = '', status: StatusRoteiro = 'ideia'): Promise<number> {
   const agora = Date.now()
   return (await db.roteiros.add({
     titulo,
-    gancho: '',
-    cenas: [{ id: novoId(), titulo: 'Cena 1', texto: '' }],
-    notasEdicao: [],
-    thumbnailIdeia: '',
-    thumbnailImagem: null,
+    conteudo: [],
+    texto: '',
     status,
     ordem: await db.roteiros.count(),
     criadoEm: agora,
@@ -43,4 +32,14 @@ export async function atualizarRoteiro(id: number, mudancas: Partial<Roteiro>): 
 
 export async function apagarRoteiro(id: number): Promise<void> {
   await db.roteiros.delete(id)
+}
+
+/** Primeira imagem do roteiro (usada como capa no cartão do quadro). */
+export function primeiraImagem(conteudo: unknown[]): string | null {
+  for (const b of conteudo as { type?: string; props?: { url?: string }; children?: unknown[] }[]) {
+    if (b?.type === 'image' && b.props?.url) return b.props.url
+    const filha = b?.children ? primeiraImagem(b.children) : null
+    if (filha) return filha
+  }
+  return null
 }
