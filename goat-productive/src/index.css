@@ -50,10 +50,13 @@ body {
     0 8px 30px rgb(0 0 0 / 0.35);
 }
 
-/* Contorno visível quando você navega pelo teclado (Tab) */
-:focus-visible {
-  outline: 2px solid var(--color-azul);
-  outline-offset: 2px;
+/* Contorno visível quando você navega pelo teclado (Tab).
+   Fica na camada "base" para que campos com outline-none (títulos grandes) possam tirar. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-azul);
+    outline-offset: 2px;
+  }
 }
 
 /* Quem pede "menos movimento" no sistema não vê animações */
@@ -91,4 +94,21 @@ body {
 }
 .pulsando {
   animation: pulsar 1.4s ease-in-out infinite;
+}
+
+/* Editor de blocos: fundo transparente para combinar com o tema */
+.editor-goat .bn-editor {
+  background: transparent;
+  padding-inline: 0;
+  font-family: var(--font-sans);
+}
+.editor-goat[data-color-scheme="dark"],
+.editor-goat [data-color-scheme="dark"] {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-background: #18181b;
+  --bn-colors-tooltip-background: #27272a;
+  --bn-colors-hovered-background: rgb(255 255 255 / 0.06);
+  --bn-colors-selected-background: rgb(91 141 239 / 0.25);
+  --bn-colors-border: rgb(255 255 255 / 0.08);
+  --bn-colors-editor-text: var(--color-texto);
 }

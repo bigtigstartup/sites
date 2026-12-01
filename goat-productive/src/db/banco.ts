@@ -59,11 +59,117 @@ export interface HistoricoMetas {
   metas: Record<number, number[]>
 }
 
+// ---------- METAS ----------
+
+export type CategoriaMeta = 'estudo' | 'dinheiro' | 'youtube' | 'pessoal'
+export type StatusMeta = 'a_fazer' | 'em_andamento' | 'concluida' | 'pausada'
+
+export interface ItemChecklist {
+  id: string
+  texto: string
+  feito: boolean
+}
+
+/**
+ * Meta. Pode ter progresso NUMÉRICO (ex.: 3 de 10 livros) ou CHECKLIST.
+ * paiId preenchido = é uma submeta de outra meta.
+ */
+export interface Meta {
+  id?: number
+  titulo: string
+  categoria: CategoriaMeta
+  prazo: string | null // AAAA-MM-DD
+  status: StatusMeta
+  tipoProgresso: 'numero' | 'checklist'
+  atual: number
+  alvo: number
+  unidade: string
+  checklist: ItemChecklist[]
+  paiId: number | null
+  ordem: number
+  criadaEm: number
+  atualizadaEm: number
+}
+
+// ---------- PÁGINAS ----------
+
+/** Página de anotações (o "Notion"). conteudo = blocos do editor (JSON). */
+export interface Pagina {
+  id?: number
+  titulo: string
+  icone: string
+  paiId: number | null
+  favorito: 0 | 1 // número porque o IndexedDB não indexa true/false
+  conteudo: unknown[]
+  texto: string // texto puro do conteúdo, só para a busca
+  ordem: number
+  criadaEm: number
+  atualizadaEm: number
+}
+
+// ---------- ROTEIROS ----------
+
+export type StatusRoteiro = 'ideia' | 'roteiro' | 'gravacao' | 'edicao' | 'postado'
+
+export interface Cena {
+  id: string
+  titulo: string
+  texto: string
+}
+
+export interface NotaEdicao {
+  id: string
+  tipo: 'meme' | 'som' | 'zoom' | 'outro'
+  texto: string
+}
+
+export interface Roteiro {
+  id?: number
+  titulo: string
+  gancho: string
+  cenas: Cena[]
+  notasEdicao: NotaEdicao[]
+  thumbnailIdeia: string
+  thumbnailImagem: string | null // imagem em data URL
+  status: StatusRoteiro
+  ordem: number
+  criadoEm: number
+  atualizadoEm: number
+}
+
+// ---------- FINANÇAS ----------
+/*
+  Tudo manual: saldo atual (Config 'saldoAtual') + metas de juntar dinheiro.
+  Valores em CENTAVOS (número inteiro) para não ter erro de arredondamento.
+*/
+
+export interface MetaFinanceira {
+  id?: number
+  nome: string
+  alvoCentavos: number
+  prazo: string | null
+  criadaEm: number
+}
+
+/** Valor guardado (ou retirado, se negativo) para uma meta financeira. */
+export interface Aporte {
+  id?: number
+  metaId: number
+  valorCentavos: number
+  dia: string
+  nota: string
+}
+
 export class BancoGoat extends Dexie {
   config!: EntityTable<Config, 'chave'>
   categorias!: EntityTable<Categoria, 'id'>
   sessoes!: EntityTable<Sessao, 'id'>
   historicoMetas!: EntityTable<HistoricoMetas, 'desde'>
+  metas!: EntityTable<Meta, 'id'>
+  paginas!: EntityTable<Pagina, 'id'>
+  roteiros!: EntityTable<Roteiro, 'id'>
+  metasFinanceiras!: EntityTable<MetaFinanceira, 'id'>
+  aportes!: EntityTable<Aporte, 'id'>
 
   constructor() {
     super('goat-productive')
@@ -77,6 +183,18 @@ export class BancoGoat extends Dexie {
       categorias: '++id, ordem',
       sessoes: '++id, categoriaId, inicio',
       historicoMetas: 'desde',
+    })
+    // Versão 3: metas, páginas, roteiros e finanças
+    this.version(3).stores({
+      config: 'chave',
+      categorias: '++id, ordem',
+      sessoes: '++id, categoriaId, inicio',
+      historicoMetas: 'desde',
+      metas: '++id, paiId, status, ordem',
+      paginas: '++id, paiId, favorito, atualizadaEm',
+      roteiros: '++id, status, ordem',
+      metasFinanceiras: '++id',
+      aportes: '++id, metaId',
     })
   }
 }

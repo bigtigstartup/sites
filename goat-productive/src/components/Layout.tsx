@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Clapperboard, FileText, Home, Lock, Settings, Target, Wallet, type LucideIcon } from 'lucide-react'
 import { useCadeado } from '../auth/Cadeado'
+import { ArvorePaginas } from './ArvorePaginas'
 
 /*
   LAYOUT
@@ -40,7 +41,7 @@ export function Layout() {
       {/* Barra lateral (só aparece do tablet para cima) */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-borda bg-black/30 p-4 md:flex">
         <div className="mb-6 px-3 text-base font-semibold tracking-tight">🐐 GOAT Productive</div>
-        <nav className="flex flex-1 flex-col gap-1" aria-label="Principal">
+        <nav className="flex flex-col gap-1" aria-label="Principal">
           {MENU.map(({ para, rotulo, Icone }) => (
             <NavLink key={para} to={para} end={para === '/'} className={estiloLink}>
               <Icone className="size-4" aria-hidden />
@@ -48,7 +49,12 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="flex flex-col gap-1 border-t border-borda pt-3">
+        {/* Árvore de páginas (rola se ficar grande) */}
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+          <p className="mb-1 px-3 text-[11px] tracking-wide text-suave/70 uppercase">Minhas páginas</p>
+          <ArvorePaginas compacta />
+        </div>
+        <div className="mt-3 flex flex-col gap-1 border-t border-borda pt-3">
           <NavLink to={CONFIG.para} className={estiloLink}>
             <Settings className="size-4" aria-hidden />
             {CONFIG.rotulo}
