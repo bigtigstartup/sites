@@ -112,3 +112,39 @@ body {
   --bn-colors-border: rgb(255 255 255 / 0.08);
   --bn-colors-editor-text: var(--color-texto);
 }
+
+/* ---------- Quadro kanban ---------- */
+@keyframes kanban-entrar {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.kanban-cartao {
+  animation: kanban-entrar 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; /* backwards: não trava o efeito de hover */
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  cursor: grab;
+}
+.kanban-cartao:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.7);
+}
+.kanban-cartao:active { cursor: grabbing; }
+.kanban-voando {
+  transform: rotate(2deg) scale(1.03);
+  box-shadow: 0 24px 50px -12px rgb(0 0 0 / 0.8);
+  border-radius: 0.75rem;
+  cursor: grabbing;
+}
+
+/* Meta concluída: brilho verde rápido */
+@keyframes meta-concluir {
+  0% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0.7); transform: scale(1); }
+  40% { box-shadow: 0 0 0 10px rgb(52 211 153 / 0); transform: scale(1.02); }
+  100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); transform: scale(1); }
+}
+.meta-concluindo { animation: meta-concluir 0.7s ease-out; }
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.check-pop { animation: check-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }

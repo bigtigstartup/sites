@@ -7,6 +7,7 @@ import type { useHoras } from '../hooks/useHoras'
 import { AnelProgresso } from './AnelProgresso'
 import { Modal } from './ui'
 import { PersonalizarHoras } from './PersonalizarHoras'
+import { useConfirmar } from './Confirmar'
 
 /*
   QUADRINHO "HORAS DE HOJE"
@@ -255,6 +256,7 @@ const ROTULO_ORIGEM = { cronometro: 'cronômetro', rapido: 'rápido', manual: 'm
 function RegistrosDeHoje({ sessoes, categorias, agora }: { sessoes: Sessao[]; categorias: Categoria[]; agora: number }) {
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<number | null>(null)
+  const confirmar = useConfirmar()
   const nomes = new Map(categorias.map((c) => [c.id, c.nome]))
 
   if (sessoes.length === 0) return null
@@ -283,7 +285,7 @@ function RegistrosDeHoje({ sessoes, categorias, agora }: { sessoes: Sessao[]; ca
                 <button type="button" onClick={() => setEditando(s.id!)} aria-label="Editar registro" className="rounded p-1 text-suave hover:text-texto">
                   <Pencil className="size-4" aria-hidden />
                 </button>
-                <button type="button" onClick={() => window.confirm('Apagar este registro?') && apagarSessao(s.id!)} aria-label="Apagar registro" className="rounded p-1 text-suave hover:text-perigo">
+                <button type="button" onClick={async () => (await confirmar({ titulo: 'Apagar este registro?', mensagem: `${hora(s.inicio)}–${s.fim ? hora(s.fim) : 'agora'} · ${nomes.get(s.categoriaId) ?? ''}` })) && apagarSessao(s.id!)} aria-label="Apagar registro" className="rounded p-1 text-suave hover:text-perigo">
                   <Trash2 className="size-4" aria-hidden />
                 </button>
               </li>

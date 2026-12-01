@@ -7,6 +7,7 @@ import { apagarPagina, atualizarPagina, caminhoAte, criarPagina, textoDosBlocos 
 import { useAutoSalvar } from '../hooks/useAutoSalvar'
 import type { EstadoSalvo } from '../components/EditorBlocos'
 import { Botao, IndicadorSalvo } from '../components/ui'
+import { useConfirmar } from '../components/Confirmar'
 
 // O editor é pesado: só baixa quando uma página é aberta
 const EditorBlocos = lazy(() => import('../components/EditorBlocos'))
@@ -35,6 +36,7 @@ function Conteudo({ inicial }: { inicial: Pagina }) {
   const [titulo, setTitulo] = useState(inicial.titulo)
   const [estadoBlocos, setEstadoBlocos] = useState<EstadoSalvo>('salvo')
   const [escolhendoIcone, setEscolhendoIcone] = useState(false)
+  const confirmar = useConfirmar()
 
   // Salvamento automático do título e do conteúdo
   const estadoTitulo = useAutoSalvar(titulo, (t) => atualizarPagina(inicial.id!, { titulo: t.trim() }), 400)
@@ -76,7 +78,7 @@ function Conteudo({ inicial }: { inicial: Pagina }) {
           <button
             type="button"
             onClick={async () => {
-              if (window.confirm(`Apagar "${titulo || 'Sem título'}"${filhas.length ? ' e todas as subpáginas' : ''}?`)) {
+              if (await confirmar({ titulo: `Apagar "${titulo || 'Sem título'}"?`, mensagem: filhas.length ? 'Todas as subpáginas também serão apagadas.' : undefined })) {
                 await apagarPagina(inicial.id!)
                 navegar(inicial.paiId ? `/paginas/${inicial.paiId}` : '/paginas')
               }

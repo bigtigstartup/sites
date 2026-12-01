@@ -36,6 +36,7 @@ export function Roteiros() {
         colunas={ETAPAS_ROTEIRO}
         itens={roteiros}
         statusDe={(r) => r.status}
+        rotuloDe={(r) => r.titulo || 'Sem título'}
         aoMover={(id, status) => atualizarRoteiro(id, { status })}
         renderCartao={(r) => <CartaoRoteiro roteiro={r} abrir={() => navegar(`/roteiros/${r.id}`)} />}
         rodapeColuna={(status) => (

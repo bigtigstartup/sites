@@ -5,12 +5,12 @@
 
 import { db, type Roteiro, type StatusRoteiro } from '../db/banco'
 
-export const ETAPAS_ROTEIRO: { id: StatusRoteiro; rotulo: string }[] = [
-  { id: 'ideia', rotulo: 'Ideia' },
-  { id: 'roteiro', rotulo: 'Roteiro' },
-  { id: 'gravacao', rotulo: 'Gravação' },
-  { id: 'edicao', rotulo: 'Edição' },
-  { id: 'postado', rotulo: 'Postado' },
+export const ETAPAS_ROTEIRO: { id: StatusRoteiro; rotulo: string; cor: string }[] = [
+  { id: 'ideia', rotulo: 'Ideia', cor: '#a78bfa' },
+  { id: 'roteiro', rotulo: 'Roteiro', cor: '#5b8def' },
+  { id: 'gravacao', rotulo: 'Gravação', cor: '#f472b6' },
+  { id: 'edicao', rotulo: 'Edição', cor: '#facc15' },
+  { id: 'postado', rotulo: 'Postado', cor: '#34d399' },
 ]
 
 export async function criarRoteiro(titulo = '', status: StatusRoteiro = 'ideia'): Promise<number> {

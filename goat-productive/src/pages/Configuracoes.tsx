@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { baixarBackup, restaurarBackup } from '../lib/backup'
 import { EditorCategorias } from '../components/EditorCategorias'
+import { useConfirmar } from '../components/Confirmar'
 
 /*
   CONFIGURAÇÕES
@@ -11,14 +12,17 @@ import { EditorCategorias } from '../components/EditorCategorias'
 export function Configuracoes() {
   const arquivoRef = useRef<HTMLInputElement>(null)
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const confirmar = useConfirmar()
 
   async function importar(e: ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
     e.target.value = '' // permite escolher o mesmo arquivo de novo
     if (!arquivo) return
-    const confirmou = window.confirm(
-      'Importar vai SUBSTITUIR todos os dados deste aparelho pelos do backup. Continuar?',
-    )
+    const confirmou = await confirmar({
+      titulo: 'Importar backup?',
+      mensagem: 'Isso vai SUBSTITUIR todos os dados deste aparelho pelos do backup (inclusive a senha).',
+      botao: 'Importar',
+    })
     if (!confirmou) return
     try {
       await restaurarBackup(JSON.parse(await arquivo.text()))

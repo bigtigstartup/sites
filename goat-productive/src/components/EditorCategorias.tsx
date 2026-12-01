@@ -4,6 +4,7 @@ import { Archive, ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { db, type Categoria } from '../db/banco'
 import { arquivarCategoria, moverCategoria, salvarCategoria } from '../lib/horas'
 import { NOMES_DIAS } from '../lib/tempo'
+import { useConfirmar } from './Confirmar'
 
 /*
   EDITOR DE CATEGORIAS E METAS DIÁRIAS
@@ -52,6 +53,7 @@ function FormCategoria({ categoria, aoTerminar, primeira, ultima }: { categoria?
   )
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
   const idBase = `cat-${categoria?.id ?? 'nova'}`
+  const confirmar = useConfirmar()
 
   async function salvar(e: FormEvent) {
     e.preventDefault()
@@ -67,7 +69,7 @@ function FormCategoria({ categoria, aoTerminar, primeira, ultima }: { categoria?
 
   async function arquivar() {
     if (!categoria?.id) return aoTerminar?.()
-    if (window.confirm(`Arquivar "${categoria.nome}"? As horas antigas continuam no histórico.`)) {
+    if (await confirmar({ titulo: `Arquivar "${categoria.nome}"?`, mensagem: 'Ela some das telas, mas as horas antigas continuam no histórico.', botao: 'Arquivar' })) {
       await arquivarCategoria(categoria.id)
     }
   }

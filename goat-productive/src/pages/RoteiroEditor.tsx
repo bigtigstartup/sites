@@ -8,6 +8,7 @@ import { textoDosBlocos } from '../lib/paginas'
 import { useAutoSalvar } from '../hooks/useAutoSalvar'
 import type { EstadoSalvo } from '../components/EditorBlocos'
 import { IndicadorSalvo } from '../components/ui'
+import { useConfirmar } from '../components/Confirmar'
 
 // Mesmo editor das Páginas (carrega só quando abre um roteiro)
 const EditorBlocos = lazy(() => import('../components/EditorBlocos'))
@@ -37,6 +38,7 @@ function FormRoteiro({ inicial }: { inicial: Roteiro }) {
   const [titulo, setTitulo] = useState(inicial.titulo)
   const [status, setStatus] = useState<StatusRoteiro>(inicial.status)
   const [estadoBlocos, setEstadoBlocos] = useState<EstadoSalvo>('salvo')
+  const confirmar = useConfirmar()
 
   const estadoTitulo = useAutoSalvar(titulo, (t) => atualizarRoteiro(inicial.id!, { titulo: t.trim() }), 400)
   const estado = estadoTitulo === 'erro' || estadoBlocos === 'erro' ? 'erro' : estadoTitulo === 'pendente' || estadoBlocos === 'pendente' ? 'pendente' : 'salvo'
@@ -57,7 +59,7 @@ function FormRoteiro({ inicial }: { inicial: Roteiro }) {
           <button
             type="button"
             onClick={async () => {
-              if (window.confirm(`Apagar o roteiro "${titulo || 'Sem título'}"?`)) {
+              if (await confirmar({ titulo: `Apagar o roteiro "${titulo || 'Sem título'}"?` })) {
                 await apagarRoteiro(inicial.id!)
                 navegar('/roteiros')
               }

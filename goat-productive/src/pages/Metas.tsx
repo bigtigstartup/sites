@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, CornerDownRight, LayoutGrid, List, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, CircleCheck, CornerDownRight, LayoutGrid, List, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { db, type CategoriaMeta, type Meta, type StatusMeta } from '../db/banco'
-import { CATEGORIAS_META, STATUS_META, apagarMeta, mudarStatusMeta, progressoMeta, salvarMeta, type DadosMeta } from '../lib/metas'
+import { CATEGORIAS_META, STATUS_META, apagarMeta, mudarStatusMeta, progressoMeta, resumoMetas, salvarMeta, type DadosMeta } from '../lib/metas'
 import { formatarData, novoId } from '../lib/util'
 import { chaveDia } from '../lib/tempo'
 import { Kanban } from '../components/Kanban'
+import { AnelProgresso } from '../components/AnelProgresso'
 import { BarraProgresso, Botao, Cabecalho, Campo, Erro, Modal, Selecao } from '../components/ui'
+import { useConfirmar } from '../components/Confirmar'
 
 /*
   METAS
@@ -55,6 +57,8 @@ export function Metas() {
           </Botao>
         }
       />
+
+      {metas.length > 0 && <ResumoMetas metas={metas} abrir={(meta) => setEdicao({ meta })} />}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg border border-borda p-0.5" role="group" aria-label="Visão">
@@ -114,6 +118,7 @@ export function Metas() {
           colunas={STATUS_META}
           itens={filtradas}
           statusDe={(m) => m.status}
+          rotuloDe={(m) => m.titulo}
           aoMover={(id, status) => mudarStatusMeta(id, status)}
           renderCartao={(m) => <CartaoMeta meta={m} todas={metas} abrir={(meta) => setEdicao({ meta })} compacto />}
         />
@@ -157,10 +162,12 @@ function SubmetasLista({ paiId, todas, visiveis, abrir, nivel }: { paiId: number
 
 /** Cartão de uma meta (lista, quadro e Início). */
 export function CartaoMeta({ meta, todas, abrir, compacto = false }: { meta: Meta; todas: Meta[]; abrir?: (m: Meta) => void; compacto?: boolean }) {
+  const [concluindo, setConcluindo] = useState(false)
   const progresso = progressoMeta(meta, todas)
   const cat = CATEGORIAS_META[meta.categoria]
   const filhas = todas.filter((m) => m.paiId === meta.id)
-  const atrasada = meta.prazo && meta.status !== 'concluida' && meta.prazo < chaveDia(Date.now())
+  const concluida = meta.status === 'concluida'
+  const atrasada = meta.prazo && !concluida && meta.prazo < chaveDia(Date.now())
   const detalhe =
     filhas.length > 0
       ? `${filhas.filter((f) => f.status === 'concluida').length}/${filhas.length} submetas`
@@ -168,38 +175,142 @@ export function CartaoMeta({ meta, todas, abrir, compacto = false }: { meta: Met
         ? `${meta.checklist.filter((i) => i.feito).length}/${meta.checklist.length} itens`
         : `${meta.atual}/${meta.alvo}${meta.unidade ? ` ${meta.unidade}` : ''}`
 
+  // Concluir: brilho verde rápido e depois muda o status
+  function concluir() {
+    setConcluindo(true)
+    setTimeout(() => {
+      mudarStatusMeta(meta.id!, 'concluida')
+      setConcluindo(false)
+    }, 450)
+  }
+
   return (
-    <div className={`vidro w-full rounded-xl text-left ${compacto ? 'p-3' : 'p-4'} ${meta.status === 'concluida' ? 'opacity-60' : ''}`}>
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <button type="button" onClick={() => abrir?.(meta)} className="min-w-0 text-left font-medium hover:underline">
+    <div
+      className={`relative w-full overflow-hidden rounded-xl border border-borda bg-[#17171a]/90 text-left backdrop-blur ${compacto ? 'p-3 pl-4' : 'p-4 pl-5'} ${concluindo ? 'meta-concluindo' : ''}`}
+      style={{ boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.04)` }}
+    >
+      {/* Faixa da cor da categoria */}
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: concluida ? 'var(--color-sucesso)' : cat.cor }} aria-hidden />
+
+      <div className="mb-2.5 flex items-start justify-between gap-2">
+        <button type="button" onClick={() => abrir?.(meta)} className={`min-w-0 text-left font-medium leading-snug hover:underline ${concluida ? 'text-suave line-through decoration-sucesso/60' : ''}`}>
           {meta.titulo}
         </button>
         <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px]" style={{ background: `${cat.cor}22`, color: cat.cor }}>
           {cat.rotulo}
         </span>
       </div>
-      <BarraProgresso valor={progresso} cor={cat.cor} fina={compacto} />
+
+      <div className="flex items-center gap-2">
+        <div className="flex-1">
+          <BarraProgresso valor={progresso} cor={concluida ? 'var(--color-sucesso)' : cat.cor} fina={compacto} />
+        </div>
+        <span className="w-9 text-right text-xs font-medium tabular-nums" style={{ color: concluida ? 'var(--color-sucesso)' : undefined }}>
+          {Math.round(progresso * 100)}%
+        </span>
+      </div>
+
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-suave">
-        <span className="tabular-nums">{Math.round(progresso * 100)}% · {detalhe}</span>
+        <span className="tabular-nums">{detalhe}</span>
         {meta.prazo && (
           <span className={`flex items-center gap-1 ${atrasada ? 'text-perigo' : ''}`}>
             <CalendarDays className="size-3.5" aria-hidden /> {formatarData(meta.prazo)}
-            {atrasada && ' (atrasada)'}
+            {atrasada && ' · atrasada'}
           </span>
         )}
-        {!compacto && <span>{STATUS_META.find((s) => s.id === meta.status)?.rotulo}</span>}
-        {meta.tipoProgresso === 'numero' && filhas.length === 0 && meta.status !== 'concluida' && meta.atual < meta.alvo && (
-          <button
-            type="button"
-            onClick={() => salvarMeta({ ...meta, atual: meta.atual + 1, status: meta.atual + 1 >= meta.alvo ? 'concluida' : meta.status === 'a_fazer' ? 'em_andamento' : meta.status }, meta.id)}
-            className="ml-auto rounded-md border border-borda px-2 py-0.5 text-texto hover:bg-white/5"
-            aria-label={`Somar 1 em ${meta.titulo}`}
-          >
-            +1
-          </button>
+        {!compacto && !concluida && <span>{STATUS_META.find((s) => s.id === meta.status)?.rotulo}</span>}
+      </div>
+
+      {/* Ações rápidas */}
+      <div className="mt-3 flex items-center gap-1.5">
+        {concluida ? (
+          <>
+            <span className="check-pop flex items-center gap-1 text-xs font-medium text-sucesso">
+              <CircleCheck className="size-4" aria-hidden /> Concluída
+            </span>
+            <button
+              type="button"
+              onClick={() => mudarStatusMeta(meta.id!, 'em_andamento')}
+              className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-xs text-suave hover:bg-white/5 hover:text-texto"
+            >
+              <RotateCcw className="size-3.5" aria-hidden /> Reabrir
+            </button>
+          </>
+        ) : (
+          <>
+            {meta.tipoProgresso === 'numero' && filhas.length === 0 && meta.atual < meta.alvo && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await salvarMeta({ ...meta, atual: meta.atual + 1, status: meta.status === 'a_fazer' ? 'em_andamento' : meta.status }, meta.id)
+                  if (meta.atual + 1 >= meta.alvo) concluir() // chegou no alvo: conclui com animação
+                }}
+                className="rounded-md border border-borda px-2 py-1 text-xs text-texto hover:bg-white/5"
+                aria-label={`Somar 1 em ${meta.titulo}`}
+              >
+                +1
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={concluir}
+              className="ml-auto flex items-center gap-1.5 rounded-md border border-sucesso/30 bg-sucesso/10 px-2.5 py-1 text-xs font-medium text-sucesso transition hover:bg-sucesso/20"
+              aria-label={`Concluir ${meta.titulo}`}
+            >
+              <Check className="size-3.5" aria-hidden /> Concluir
+            </button>
+          </>
         )}
       </div>
     </div>
+  )
+}
+
+/** Painel no topo da aba Metas: resumo de tudo num retângulo só. */
+function ResumoMetas({ metas, abrir }: { metas: Meta[]; abrir: (m: Meta) => void }) {
+  const r = resumoMetas(metas, chaveDia(Date.now()))
+  const ativas = metas.filter((m) => m.paiId === null && m.status !== 'concluida')
+  return (
+    <section className="vidro mb-5 overflow-hidden p-5" aria-label="Resumo das metas">
+      <div className="flex flex-col gap-5 md:flex-row md:items-center">
+        <div className="flex items-center gap-4">
+          <AnelProgresso valor={r.progressoMedio} tamanho={96} espessura={9}>
+            <div>
+              <p className="text-xl font-semibold tabular-nums">{Math.round(r.progressoMedio * 100)}%</p>
+              <p className="text-[10px] text-suave">média</p>
+            </div>
+          </AnelProgresso>
+          <dl className="grid grid-cols-3 gap-4 text-center md:gap-6">
+            <div><dt className="text-[11px] text-suave">Ativas</dt><dd className="text-2xl font-semibold tabular-nums">{r.ativas}</dd></div>
+            <div><dt className="text-[11px] text-suave">Concluídas</dt><dd className="text-2xl font-semibold text-sucesso tabular-nums">{r.concluidas}</dd></div>
+            <div><dt className="text-[11px] text-suave">Atrasadas</dt><dd className={`text-2xl font-semibold tabular-nums ${r.atrasadas ? 'text-perigo' : ''}`}>{r.atrasadas}</dd></div>
+          </dl>
+        </div>
+        {/* Lista curta das metas ativas com barrinha */}
+        <ul className="grid min-w-0 flex-1 gap-2 md:border-l md:border-borda md:pl-5">
+          {ativas.slice(0, 4).map((m) => {
+            const cat = CATEGORIAS_META[m.categoria]
+            return (
+              <li key={m.id}>
+                <button type="button" onClick={() => abrir(m)} className="group w-full text-left">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate group-hover:underline">{m.titulo}</span>
+                    <span className="shrink-0 text-xs text-suave tabular-nums">{Math.round(progressoMeta(m, metas) * 100)}%</span>
+                  </div>
+                  <BarraProgresso valor={progressoMeta(m, metas)} cor={cat.cor} fina />
+                </button>
+              </li>
+            )
+          })}
+          {ativas.length === 0 && <li className="text-sm text-suave">Nenhuma meta ativa. Crie uma! 🚀</li>}
+          {r.proxima && (
+            <li className="pt-1 text-xs text-suave">
+              Próximo prazo: <span className="text-texto">{r.proxima.titulo}</span> · {formatarData(r.proxima.prazo)}
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
   )
 }
 
@@ -209,6 +320,7 @@ function FormMeta({ meta, paiId, todas, fechar, novaSubmeta }: { meta?: Meta; pa
   )
   const [novoItem, setNovoItem] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const confirmar = useConfirmar()
   const muda = <K extends keyof DadosMeta>(k: K, v: DadosMeta[K]) => setD((x) => ({ ...x, [k]: v }))
 
   // Uma meta não pode ser "filha" dela mesma nem de uma descendente
@@ -324,7 +436,7 @@ function FormMeta({ meta, paiId, todas, fechar, novaSubmeta }: { meta?: Meta; pa
               className="ml-auto"
               onClick={async () => {
                 const n = todas.filter((m) => m.paiId === meta.id).length
-                if (window.confirm(`Apagar "${meta.titulo}"${n ? ' e todas as submetas' : ''}?`)) {
+                if (await confirmar({ titulo: `Apagar "${meta.titulo}"?`, mensagem: n ? `As ${n} submeta(s) também serão apagadas.` : undefined })) {
                   await apagarMeta(meta.id!)
                   fechar()
                 }

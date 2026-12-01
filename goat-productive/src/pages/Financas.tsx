@@ -13,6 +13,7 @@ import {
 } from '../lib/financas'
 import { formatarData, formatarReais, lerReais } from '../lib/util'
 import { BarraProgresso, Botao, Cabecalho, Campo, Erro, Modal } from '../components/ui'
+import { useConfirmar } from '../components/Confirmar'
 
 /*
   FINANÇAS (tudo manual, nada conectado a banco)
@@ -117,6 +118,7 @@ function CartaoMetaFinanceira({ meta, guardado, editar }: { meta: MetaFinanceira
   const [valor, setValor] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [historico, setHistorico] = useState(false)
+  const confirmar = useConfirmar()
   const falta = Math.max(0, meta.alvoCentavos - guardado)
   const progresso = guardado / meta.alvoCentavos
 
@@ -179,7 +181,7 @@ function CartaoMetaFinanceira({ meta, guardado, editar }: { meta: MetaFinanceira
                     {a.valorCentavos > 0 ? '+' : ''}
                     {formatarReais(a.valorCentavos)}
                   </span>
-                  <button type="button" onClick={() => window.confirm('Apagar este registro?') && apagarAporte(a.id!)} aria-label="Apagar registro" className="p-1 text-suave hover:text-perigo">
+                  <button type="button" onClick={async () => (await confirmar({ titulo: 'Apagar este registro?', mensagem: `${formatarReais(a.valorCentavos)} em ${formatarData(a.dia)}` })) && apagarAporte(a.id!)} aria-label="Apagar registro" className="p-1 text-suave hover:text-perigo">
                     <Trash2 className="size-3.5" aria-hidden />
                   </button>
                 </li>
@@ -197,6 +199,7 @@ function FormMetaFinanceira({ meta, fechar }: { meta?: MetaFinanceira; fechar: (
   const [alvo, setAlvo] = useState(meta ? (meta.alvoCentavos / 100).toFixed(2).replace('.', ',') : '')
   const [prazo, setPrazo] = useState(meta?.prazo ?? '')
   const [erro, setErro] = useState<string | null>(null)
+  const confirmar = useConfirmar()
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -220,7 +223,7 @@ function FormMetaFinanceira({ meta, fechar }: { meta?: MetaFinanceira; fechar: (
             variante="perigo"
             className="ml-auto"
             onClick={async () => {
-              if (window.confirm(`Apagar "${meta.nome}" e todo o histórico dela?`)) {
+              if (await confirmar({ titulo: `Apagar "${meta.nome}"?`, mensagem: 'A meta e todo o histórico de valores guardados serão apagados.' })) {
                 await apagarMetaFinanceira(meta.id!)
                 fechar()
               }

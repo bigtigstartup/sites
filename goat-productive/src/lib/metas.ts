@@ -18,11 +18,11 @@ export const CATEGORIAS_META: Record<CategoriaMeta, { rotulo: string; cor: strin
   pessoal: { rotulo: 'Pessoal', cor: '#a78bfa' },
 }
 
-export const STATUS_META: { id: StatusMeta; rotulo: string }[] = [
-  { id: 'a_fazer', rotulo: 'A fazer' },
-  { id: 'em_andamento', rotulo: 'Em andamento' },
-  { id: 'pausada', rotulo: 'Pausada' },
-  { id: 'concluida', rotulo: 'Concluída' },
+export const STATUS_META: { id: StatusMeta; rotulo: string; cor: string }[] = [
+  { id: 'a_fazer', rotulo: 'A fazer', cor: '#a1a1aa' },
+  { id: 'em_andamento', rotulo: 'Em andamento', cor: '#5b8def' },
+  { id: 'pausada', rotulo: 'Pausada', cor: '#facc15' },
+  { id: 'concluida', rotulo: 'Concluída', cor: '#34d399' },
 ]
 
 /** Progresso de 0 a 1 de uma meta (considerando submetas). */
@@ -97,4 +97,19 @@ export async function apagarMeta(id: number): Promise<void> {
     }
     await db.metas.bulkDelete(paraApagar)
   })
+}
+
+/** Números para o painel de resumo das metas (só metas principais). */
+export function resumoMetas(todas: Meta[], hoje: string) {
+  const principais = todas.filter((m) => m.paiId === null)
+  const ativas = principais.filter((m) => m.status !== 'concluida')
+  const progressoMedio = ativas.length ? ativas.reduce((s, m) => s + progressoMeta(m, todas), 0) / ativas.length : 0
+  const comPrazo = ativas.filter((m) => m.prazo).sort((a, b) => a.prazo!.localeCompare(b.prazo!))
+  return {
+    ativas: ativas.length,
+    concluidas: principais.length - ativas.length,
+    atrasadas: comPrazo.filter((m) => m.prazo! < hoje).length,
+    progressoMedio,
+    proxima: comPrazo.find((m) => m.prazo! >= hoje) ?? null,
+  }
 }

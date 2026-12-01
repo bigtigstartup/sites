@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Cadeado } from './auth/Cadeado'
 import { Layout } from './components/Layout'
+import { ProvedorConfirmacao } from './components/Confirmar'
 import { Configuracoes } from './pages/Configuracoes'
 import { Financas } from './pages/Financas'
 import { Inicio } from './pages/Inicio'
@@ -18,6 +19,7 @@ import { Roteiros } from './pages/Roteiros'
 export default function App() {
   return (
     <Cadeado>
+      <ProvedorConfirmacao>
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
@@ -33,6 +35,7 @@ export default function App() {
           </Route>
         </Routes>
       </HashRouter>
+      </ProvedorConfirmacao>
     </Cadeado>
   )
 }
