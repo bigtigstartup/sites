@@ -1,6 +1,8 @@
 package com.goatcam.app
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraMetadata
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +25,8 @@ class InfoActivity : Activity() {
         val summary = findViewById<TextView>(R.id.summary)
         val details = findViewById<TextView>(R.id.details)
         findViewById<Button>(R.id.btnClose).setOnClickListener { finish() }
+        probeBtn = findViewById(R.id.btnProbe)
+        probeBtn.setOnClickListener { startProbe() }
 
         val exec = Executors.newSingleThreadExecutor()
         exec.execute {
@@ -35,9 +39,9 @@ class InfoActivity : Activity() {
             val back60 = DeviceCaps.supports60(this, CameraMetadata.LENS_FACING_BACK)
             val front60 = DeviceCaps.supports60(this, CameraMetadata.LENS_FACING_FRONT)
             val sum = buildString {
-                append("1080p30: disponível (CameraX, H.264 ~12 Mbps)\n")
+                append("Vídeo: maior qualidade disponível (1080p neste aparelho), H.264 ~16-20 Mbps\n")
                 append(if (back60) "✅ 1080p60 traseira: disponível (Camera2, H.264 ~20 Mbps)\n"
-                       else "⚠️ 1080p60 traseira: NÃO liberado para apps de terceiros — será usado 30fps\n")
+                       else "⚠️ 1080p60 traseira: não anunciado para apps de terceiros. Toque em \"Testar 60fps real\" para forçar e medir.\n")
                 append(if (front60) "✅ 1080p60 frontal: disponível" else "⚠️ 1080p60 frontal: não disponível (30fps)")
             }
             runOnUiThread {
@@ -52,6 +56,47 @@ class InfoActivity : Activity() {
                 details.text = header + c2text + "\n" + extra
             }, ContextCompat.getMainExecutor(this))
         }
+    }
+
+    private lateinit var probeBtn: Button
+
+    private fun startProbe() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 7); return
+        }
+        val summary = findViewById<TextView>(R.id.summary)
+        probeBtn.isEnabled = false
+        probeBtn.text = "Testando 60fps…"
+        val queue = listOf(CameraMetadata.LENS_FACING_BACK, CameraMetadata.LENS_FACING_FRONT)
+            .mapNotNull { f -> DeviceCaps.cameraId(this, f)?.let { f to it } }
+        val out = StringBuilder()
+        fun next(i: Int) {
+            if (i >= queue.size) {
+                runOnUiThread {
+                    probeBtn.isEnabled = true
+                    probeBtn.text = "Testar 60fps real"
+                    summary.text = out.toString().trim()
+                }
+                return
+            }
+            val (facing, id) = queue[i]
+            FpsProbe.run(this, id, 60) { r ->
+                DeviceCaps.saveProbe60(this, facing, r.measured)
+                out.append(DeviceCaps.facingName(facing)).append(": ")
+                if (r.error != null) out.append("erro — ${r.error}\n")
+                else {
+                    out.append("%.1f fps reais".format(r.measured))
+                    out.append(" (pedido [${r.requested.lower},${r.requested.upper}], aplicado ${r.applied?.let { "[${it.lower},${it.upper}]" } ?: "?"})")
+                    out.append(if (r.measured >= 55f) " ✅ 60fps liberado\n" else " ⚠️ o sistema limita a ~30fps\n")
+                }
+                next(i + 1)
+            }
+        }
+        next(0)
+    }
+
+    override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, g: IntArray) {
+        if (rc == 7 && g.firstOrNull() == PackageManager.PERMISSION_GRANTED) startProbe()
     }
 
     private fun cameraXReport(p: ProcessCameraProvider): String = buildString {

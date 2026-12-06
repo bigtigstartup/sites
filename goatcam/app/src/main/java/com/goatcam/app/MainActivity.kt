@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
-import android.util.Range
 import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.ScaleGestureDetector
@@ -23,6 +22,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
@@ -68,6 +68,11 @@ class MainActivity : ComponentActivity() {
     private var lensFacing = CameraSelector.LENS_FACING_BACK
     private var videoMode = false
     private var want60 = false
+    /** true depois que o CameraX falhou em vídeo neste aparelho: usa Camera2 também em 30fps. */
+    private var forceC2Video = false
+    private var zoomText = "1.0x"
+    private var videoText = ""
+    private var lowFpsWarned = false
     private var resumed = false
     private var recStart = 0L
     private var rotation = Surface.ROTATION_0
@@ -170,6 +175,7 @@ class MainActivity : ComponentActivity() {
     private fun hasMic() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     private fun isRecording() = recording != null || c2?.isRecording == true
     private fun use60() = videoMode && want60 && DeviceCaps.supports60(this, lensFacing)
+    private fun useC2() = use60() || (videoMode && forceC2Video && DeviceCaps.cameraId(this, lensFacing) != null)
 
     private fun releaseCamera() {
         provider?.unbindAll()
@@ -181,7 +187,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startCamera() {
         if (!resumed || !hasCam()) return
-        if (use60()) startCamera2() else startCameraX()
+        if (useC2()) startCamera2(if (use60()) 60 else 30) else startCameraX()
     }
 
     private fun startCameraX() {
@@ -199,16 +205,26 @@ class MainActivity : ComponentActivity() {
         imageCapture = null; videoCapture = null
         try {
             camera = if (videoMode) {
+                // Maior qualidade que o aparelho libera (UHD > FHD > HD > SD).
                 val recorder = Recorder.Builder()
-                    .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD)))
-                    .setTargetVideoEncodingBitRate(12_000_000)
+                    .setQualitySelector(
+                        QualitySelector.fromOrderedList(
+                            listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD),
+                            FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                        )
+                    )
+                    .setTargetVideoEncodingBitRate(20_000_000)
                     .build()
                 val vc = VideoCapture.Builder(recorder)
-                    .setTargetFrameRate(Range(30, 30))
                     .setTargetRotation(rotation)
                     .build()
                 videoCapture = vc
-                p.bindToLifecycle(this, selector, preview, vc)
+                p.bindToLifecycle(this, selector, preview, vc).also { cam ->
+                    val q = Recorder.getVideoCapabilities(cam.cameraInfo).getSupportedQualities(DynamicRange.SDR)
+                    val best = listOf(Quality.UHD to "4K", Quality.FHD to "1080p", Quality.HD to "720p", Quality.SD to "480p")
+                        .firstOrNull { it.first in q }?.second ?: "vídeo"
+                    videoText = "$best · 30fps"
+                }
             } else {
                 val ic = ImageCapture.Builder()
                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -217,28 +233,48 @@ class MainActivity : ComponentActivity() {
                 imageCapture = ic
                 p.bindToLifecycle(this, selector, preview, ic)
             }
-            camera?.cameraInfo?.zoomState?.observe(this) { zoomLabel.text = "%.1fx".format(it.zoomRatio) }
+            if (!videoMode) videoText = ""
+            camera?.cameraInfo?.zoomState?.observe(this) { zoomText = "%.1fx".format(it.zoomRatio); renderStatus() }
+            renderStatus()
         } catch (e: Exception) {
-            Toast.makeText(this, "Erro ao abrir câmera: ${e.message}", Toast.LENGTH_LONG).show()
+            if (videoMode && DeviceCaps.cameraId(this, lensFacing) != null) {
+                Toast.makeText(this, "CameraX recusou o vídeo (${e.message}). Usando Camera2.", Toast.LENGTH_LONG).show()
+                forceC2Video = true
+                startCamera2(30)
+            } else Toast.makeText(this, "Erro ao abrir câmera: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun startCamera2() {
+    private fun startCamera2(fps: Int) {
         provider?.unbindAll()
         camera = null; imageCapture = null; videoCapture = null
         c2?.close()
         val id = DeviceCaps.cameraId(this, lensFacing) ?: run { want60 = false; updateUi(); startCameraX(); return }
         previewView.visibility = View.GONE
         textureView.visibility = View.VISIBLE
-        zoomLabel.text = "1.0x"
-        c2 = Camera2VideoEngine(this, textureView, id, object : Camera2VideoEngine.Listener {
+        zoomText = "1.0x"
+        lowFpsWarned = false
+        val size = Camera2VideoEngine.videoSize(getSystemService(android.hardware.camera2.CameraManager::class.java).getCameraCharacteristics(id))
+        videoText = "${size.width}x${size.height} · ${fps}fps"
+        renderStatus()
+        var reports = 0
+        c2 = Camera2VideoEngine(this, textureView, id, fps, object : Camera2VideoEngine.Listener {
             override fun onReady() {}
+            override fun onFps(measured: Float) {
+                videoText = "${size.width}x${size.height} · ${fps}fps (real %.0f)".format(measured)
+                renderStatus()
+                if (fps >= 60 && ++reports >= 3 && measured < 50f && !lowFpsWarned) {
+                    lowFpsWarned = true
+                    Toast.makeText(this@MainActivity, "O sistema está entregando só %.0f fps nesta câmera.".format(measured), Toast.LENGTH_LONG).show()
+                }
+            }
             override fun onRecordingStarted() { onRecStarted() }
             override fun onRecordingSaved(uri: Uri?) { onRecFinished(uri != null, null) }
             override fun onError(msg: String) {
-                Toast.makeText(this@MainActivity, "$msg — usando 30fps", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                 if (c2?.isRecording != true) {
-                    want60 = false; updateUi(); startCameraX()
+                    if (fps >= 60) { want60 = false; updateUi(); startCamera() }
+                    else { forceC2Video = false; startCameraX() }
                 }
             }
         }).also { it.deviceOrientation = orientationDeg; it.open() }
@@ -297,8 +333,15 @@ class MainActivity : ComponentActivity() {
                     recording = null
                     val ok = !ev.hasError() || ev.error == VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE
                     if (ok) legacy?.let { MediaOutput.scan(this, it, "video/mp4") }
-                    onRecFinished(ok, if (ok) null else "erro ${ev.error}")
+                    onRecFinished(ok, if (ok) null else "erro ${ev.error} ${ev.cause?.message ?: ""}")
                     videoCapture?.targetRotation = rotation
+                    if (!ok && ev.error != VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE &&
+                        DeviceCaps.cameraId(this, lensFacing) != null) {
+                        // CameraX falhou ao gravar neste aparelho: passa a usar Camera2.
+                        Toast.makeText(this, "Trocando para o motor Camera2. Tente gravar de novo.", Toast.LENGTH_LONG).show()
+                        forceC2Video = true
+                        if (resumed) startCamera()
+                    }
                 }
             }
         }
@@ -344,6 +387,7 @@ class MainActivity : ComponentActivity() {
         if (isRecording()) return
         if (!want60 && !DeviceCaps.supports60(this, lensFacing)) {
             Toast.makeText(this, R.string.no_60, Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, InfoActivity::class.java))
             return
         }
         want60 = !want60
@@ -360,6 +404,10 @@ class MainActivity : ComponentActivity() {
         }
         updateUi()
         startCamera()
+    }
+
+    private fun renderStatus() {
+        zoomLabel.text = if (videoMode && videoText.isNotEmpty()) "$zoomText  ·  $videoText" else zoomText
     }
 
     private fun updateUi() {
@@ -389,7 +437,7 @@ class MainActivity : ComponentActivity() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
                 c2?.let {
                     it.setZoom(it.zoom * d.scaleFactor)
-                    zoomLabel.text = "%.1fx".format(it.zoom)
+                    zoomText = "%.1fx".format(it.zoom); renderStatus()
                     return true
                 }
                 val cam = camera ?: return true

@@ -23,7 +23,14 @@ object DeviceCaps {
     fun isDetected(ctx: Context) = prefs(ctx).getInt("version", 0) == VERSION
 
     /** facing = CameraMetadata.LENS_FACING_BACK/FRONT (mesmos valores do CameraSelector). */
-    fun supports60(ctx: Context, facing: Int) = prefs(ctx).getBoolean("c2_60_$facing", false)
+    fun supports60(ctx: Context, facing: Int) =
+        prefs(ctx).getBoolean("c2_60_$facing", false) || probed60(ctx, facing) >= 55f
+
+    /** Resultado do teste real de 60fps (fps medido; -1 = não testado). */
+    fun probed60(ctx: Context, facing: Int) =
+        ctx.getSharedPreferences("probe", Context.MODE_PRIVATE).getFloat("p60_$facing", -1f)
+    fun saveProbe60(ctx: Context, facing: Int, fps: Float) =
+        ctx.getSharedPreferences("probe", Context.MODE_PRIVATE).edit().putFloat("p60_$facing", fps).apply()
     fun cameraId(ctx: Context, facing: Int): String? = prefs(ctx).getString("id_$facing", null)
 
     data class CamResult(val id: String, val facing: Int, val fhd60: Boolean, val report: String)

@@ -12,6 +12,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.MeteringRectangle
 import android.media.MediaRecorder
 import android.net.Uri
@@ -20,6 +22,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.util.Range
+import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import kotlin.math.max
@@ -27,13 +30,14 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Fallback Camera2 para 1080p60 H.264 ~20 Mbps.
+ * Motor Camera2: 1080p30/60 H.264 (16/20 Mbps). Usado para 60fps e como fallback se o CameraX falhar.
  * O MediaRecorder é preparado ANTES de o usuário apertar gravar, então o início é imediato.
  */
 class Camera2VideoEngine(
     private val ctx: Context,
     private val textureView: TextureView,
     private val cameraId: String,
+    private val fps: Int,
     private val listener: Listener,
 ) {
     interface Listener {
@@ -41,13 +45,25 @@ class Camera2VideoEngine(
         fun onRecordingStarted()
         fun onRecordingSaved(uri: Uri?)
         fun onError(msg: String)
+        /** FPS realmente entregue pelo sensor (medido pelos timestamps). */
+        fun onFps(measured: Float) {}
     }
 
     companion object {
-        const val WIDTH = 1920
-        const val HEIGHT = 1080
-        const val FPS = 60
-        const val BITRATE = 20_000_000
+        /** Maior tamanho 16:9 até 1080p aceito pelo MediaRecorder. */
+        fun videoSize(chars: CameraCharacteristics): Size {
+            val sizes = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(MediaRecorder::class.java).orEmpty()
+            return sizes.firstOrNull { it.width == 1920 && it.height == 1080 }
+                ?: sizes.filter { it.width * 9 == it.height * 16 && it.height <= 1080 }.maxByOrNull { it.width }
+                ?: Size(1280, 720)
+        }
+
+        /** Range exato [fps,fps]; senão o melhor com upper == fps; senão força [fps,fps]. */
+        fun fpsRange(chars: CameraCharacteristics, fps: Int): Range<Int> =
+            chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty().let { r ->
+                r.firstOrNull { it.lower == fps && it.upper == fps } ?: r.filter { it.upper == fps }.maxByOrNull { it.lower }
+            } ?: Range(fps, fps)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -55,11 +71,13 @@ class Camera2VideoEngine(
     private val chars = cm.getCameraCharacteristics(cameraId)
     private val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
     private val isFront = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+    private val size: Size = videoSize(chars)
+    private val WIDTH = size.width
+    private val HEIGHT = size.height
+    private val BITRATE = if (fps >= 60) 20_000_000 else 16_000_000
     private val activeArray: Rect = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: Rect(0, 0, WIDTH, HEIGHT)
     val maxZoom: Float = chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
-    private val fpsRange: Range<Int> = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-        .orEmpty().let { r -> r.firstOrNull { it.lower == FPS && it.upper == FPS } ?: r.filter { it.upper == FPS }.maxByOrNull { it.lower } }
-        ?: Range(FPS, FPS)
+    private val fpsRange: Range<Int> = fpsRange(chars, fps)
     private val afRegionsSupported = (chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0
 
     private var thread: HandlerThread? = null
@@ -139,7 +157,7 @@ class Camera2VideoEngine(
         if (out.pfd != null) r.setOutputFile(out.pfd.fileDescriptor) else r.setOutputFile(out.file!!.absolutePath)
         r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         r.setVideoEncodingBitRate(BITRATE)
-        r.setVideoFrameRate(FPS)
+        r.setVideoFrameRate(fps)
         r.setVideoSize(WIDTH, HEIGHT)
         if (audio) {
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -163,6 +181,7 @@ class Camera2VideoEngine(
             val st = textureView.surfaceTexture ?: return
             st.setDefaultBufferSize(WIDTH, HEIGHT)
             if (previewSurface == null) previewSurface = Surface(st)
+            meterStart = 0L
             val rec = prepareRecorder()
             recorder = rec
             d.createCaptureSession(listOf(previewSurface!!, rec.surface), object : CameraCaptureSession.StateCallback() {
@@ -204,7 +223,24 @@ class Camera2VideoEngine(
 
     private fun repeat(withRecorder: Boolean) {
         val s = session ?: return
-        runCatching { buildRequest(withRecorder)?.let { s.setRepeatingRequest(it, null, bg) } }
+        runCatching { buildRequest(withRecorder)?.let { s.setRepeatingRequest(it, fpsMeter, bg) } }
+    }
+
+    private var meterStart = 0L
+    private var meterFrames = 0
+    private var reported = 0
+    private val fpsMeter = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, res: TotalCaptureResult) {
+            val ts = res.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
+            if (meterStart == 0L) { meterStart = ts; meterFrames = 0; return }
+            meterFrames++
+            val dt = ts - meterStart
+            if (dt >= 1_000_000_000L) {
+                val f = meterFrames * 1e9f / dt
+                meterStart = ts; meterFrames = 0
+                if (reported++ < 1000) post { listener.onFps(f) }
+            }
+        }
     }
 
     fun startRecording() {

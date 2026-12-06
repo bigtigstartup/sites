@@ -8,6 +8,6 @@
     <string name="info">Info</string>
     <string name="open_camera">Abrir câmera</string>
     <string name="detecting">Detectando recursos da câmera…</string>
-    <string name="no_60">60fps não é liberado para apps de terceiros nesta câmera. Usando 30fps.</string>
+    <string name="no_60">60fps não confirmado nesta câmera. Use &quot;Testar 60fps real&quot; na tela de Info.</string>
     <string name="perm_needed">Permissão de câmera necessária.</string>
 </resources>
