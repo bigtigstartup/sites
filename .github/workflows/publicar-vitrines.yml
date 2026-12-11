@@ -1,11 +1,9 @@
-name: Publicar vitrines no GitHub Pages
+name: Publicar site no GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - "alternativa-modas/**"
-      - "ln-store/**"
       - "vitor-vianna/**"
       - ".github/workflows/publicar-vitrines.yml"
   workflow_dispatch:
@@ -49,10 +47,20 @@ jobs:
       - name: Montar a pasta publicada
         run: |
           mkdir _site
-          # Sites estáticos (HTML puro) vão como estão
-          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude 'vitor-vianna' ./ _site/
-          # Site em Next.js vai já compilado
           cp -r vitor-vianna/out _site/vitor-vianna
+          # Quem abrir só /sites/ vai direto para o site do Vitor
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="pt-BR">
+            <head>
+              <meta charset="utf-8" />
+              <meta http-equiv="refresh" content="0; url=vitor-vianna/" />
+              <link rel="canonical" href="vitor-vianna/" />
+              <title>Vitor Vianna</title>
+            </head>
+            <body><a href="vitor-vianna/">Abrir o site do Professor Vitor Vianna</a></body>
+          </html>
+          EOF
           touch _site/.nojekyll
 
       - name: Preparar arquivos do site
