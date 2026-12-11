@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-navy: #14264a;
+  --color-brand: #2456a6;
+  --color-brand-deep: #1c4689;
+  --color-sky: #8fcbe4;
+  --color-mist: #eef6fb;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --header-h: 64px;
+  color-scheme: light;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --header-h: 76px;
+  }
+}
+
+html {
+  background: #ffffff;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  /* Foco pelo teclado e links internos nunca ficam escondidos atrás do cabeçalho
+     (nem atrás do átomo fixo no topo, no celular) */
+  scroll-padding-top: calc(var(--header-h) + 40svh + 12px);
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-top: calc(var(--header-h) + 12px);
+  }
+}
+
+html,
+body {
+  /* `clip` não cria contêiner de rolagem, então o `sticky` do átomo continua funcionando */
+  overflow-x: clip;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-sky);
+  color: var(--color-navy);
+}
+
+/* Foco visível padrão */
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------
+   Botão em pílula com elétron orbitando
+---------------------------------------------------------------- */
+.pill {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pill:focus-visible {
+  outline: none;
+}
+
+.orbit {
+  position: absolute;
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.orbit-track {
+  fill: none;
+  stroke: var(--color-sky);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    stroke 0.2s ease,
+    stroke-width 0.2s ease;
+}
+
+.orbit-dot {
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 0 100;
+  opacity: 0;
+}
+
+.pill:hover .orbit-track {
+  opacity: 1;
+}
+
+.pill:focus-visible .orbit-track {
+  opacity: 1;
+  stroke: var(--color-brand);
+  stroke-width: 2.5;
+}
+
+.pill:hover .orbit-dot,
+.pill:focus-visible .orbit-dot {
+  animation: electron-lap 1.35s cubic-bezier(0.5, 0.05, 0.3, 1) forwards;
+}
+
+.pill:focus-visible .orbit-dot {
+  stroke: var(--color-navy);
+}
+
+@keyframes electron-lap {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------
+   Átomo: máscara suave de 4% nas bordas do quadro
+---------------------------------------------------------------- */
+.atom-frame {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 4%, #000 96%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0, #000 4%, #000 96%, transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 4%, #000 96%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.atom-stage {
+  container-type: size;
+}
+
+.atom-square {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1 / 1;
+}
+
+/* Bolhas dos ícones */
+@keyframes bubble {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-9px);
+    opacity: 0;
+  }
+}
+
+.bubble {
+  animation: bubble 2.6s ease-in infinite;
+  transform-box: fill-box;
+}
+
+.bubble-2 {
+  animation-delay: 1.2s;
+}
+
+/* Anéis decorativos da chamada final */
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-slow {
+  animation: spin-slow 60s linear infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.spin-slower {
+  animation: spin-slow 90s linear infinite reverse;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pill:hover .orbit-dot,
+  .pill:focus-visible .orbit-dot {
+    animation: none;
+    opacity: 1;
+  }
+
+  .bubble,
+  .spin-slow,
+  .spin-slower {
+    animation: none;
+  }
+}

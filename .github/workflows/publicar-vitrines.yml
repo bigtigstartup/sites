@@ -6,6 +6,7 @@ on:
     paths:
       - "alternativa-modas/**"
       - "ln-store/**"
+      - "vitor-vianna/**"
       - ".github/workflows/publicar-vitrines.yml"
   workflow_dispatch:
 
@@ -24,12 +25,40 @@ jobs:
     steps:
       - name: Baixar arquivos
         uses: actions/checkout@v4
+
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vitor-vianna/package-lock.json
+
+      - name: Compilar site do Vitor Vianna (Next.js, export estático)
+        working-directory: vitor-vianna
+        env:
+          # Publicado em https://<usuario>.github.io/sites/vitor-vianna/
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}/vitor-vianna
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci
+          npm run build
+
+      - name: Montar a pasta publicada
+        run: |
+          mkdir _site
+          # Sites estáticos (HTML puro) vão como estão
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude 'vitor-vianna' ./ _site/
+          # Site em Next.js vai já compilado
+          cp -r vitor-vianna/out _site/vitor-vianna
+          touch _site/.nojekyll
+
       - name: Preparar arquivos do site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: "."
+          path: _site
 
   deploy:
     environment:
